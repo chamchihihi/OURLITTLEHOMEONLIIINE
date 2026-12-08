@@ -1,0 +1,5 @@
+serviceAccountKey.json
+tickets-private.csv
+*.key.json
+node_modules/
+.DS_Store
