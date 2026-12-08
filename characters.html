@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OUR LITTLE HOME · 캐릭터 시트</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+body{background:#8fc874;font-family:Galmuri11,sans-serif;padding:8px;margin:0;color:#172217;overflow-x:hidden}
+.bar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px}
+#sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:2px 8px;align-items:start}
+canvas{display:block;image-rendering:pixelated;width:64px;height:80px;background:rgba(196,230,166,.38);border:1px solid rgba(103,157,82,.18)}
+.row{display:grid;grid-template-columns:64px repeat(4,64px);align-items:center;gap:1px;font-size:12px;background:rgba(202,234,174,.28);min-height:82px}
+.row b{width:64px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{font-family:inherit;background:#f2f5e5;border:1px solid #607e4c;color:#172217;border-radius:2px;padding:3px 7px;font-weight:bold;cursor:pointer;font-size:11px}
+button:hover{background:#fff}
+.meta{font-size:11px;margin-left:auto}
+@media(min-width:1500px){#sheet{grid-template-columns:repeat(5, minmax(330px,1fr))}}
+@media(max-width:900px){#sheet{grid-template-columns:repeat(2,minmax(330px,1fr));overflow-x:auto}.meta{margin-left:0}}
+@media(max-width:700px){body{padding:6px}.bar{position:sticky;top:0;z-index:2;background:#8fc874;padding:4px 0}.meta{width:100%}#sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;overflow:visible}.row{grid-template-columns:54px repeat(4,minmax(0,1fr));gap:2px;min-height:72px}.row b{width:54px;font-size:11px}canvas{width:100%;height:auto;aspect-ratio:4/5;max-width:64px;justify-self:stretch}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <button onclick="location.href='game.html'">← 월드로</button>
+  <button id="t">동복 ↔ 하복</button>
+  <button onclick="location.href='editor.html'">도트 편집실 열기</button>
+  <span class="meta" id="syncNote">총 23명 (02~19, 21~25번)</span>
+</div>
+<div id="sheet"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/characters.js"></script>
+<script>
+function draw() {
+  const sh = document.getElementById('sheet');
+  sh.innerHTML = '';
+  RESIDENTS.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'row';
+    const label = document.createElement('b');
+    label.textContent = `${r.id} ${r.name}`;
+    d.append(label);
+    ['down', 'up', 'left', 'right'].forEach(dir => {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 20;
+      c.getContext('2d').drawImage(makeSprite(r, dir, 0), 0, 0);
+      d.append(c);
+    });
+    sh.append(d);
+  });
+}
+
+document.getElementById('t').onclick = () => {
+  GAME.season = GAME.season === 'winter' ? 'summer' : 'winter';
+  clearSpriteCache();
+  draw();
+};
+
+draw();
+
+try {
+  OLHFirebase.watchAuthState(state => {
+    if (state.authenticated) {
+      OLHFirebase.watchAllPixelEdits(edits => {
+        setRemotePixelEdits(edits || {});
+        document.getElementById('syncNote').textContent = '총 23명 · Firebase 도트 동기화 적용됨';
+        draw();
+      });
+    }
+  });
+} catch {}
+</script>
+</body>
+</html>

@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 도트 편집실</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+:root{color-scheme:light;--ink:#34372d;--muted:#747a68;--paper:#f8f6ec;--line:#d9ddc9;--green:#769b59;--deep:#496b3c}
+*{box-sizing:border-box}body{margin:0;background:#e8edda;color:var(--ink);font-family:Galmuri11,monospace;padding:20px}
+main{max-width:1100px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}.top h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:12px;margin-top:7px}.top-btns{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px}.panel{min-width:0;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 3px 0 #d5dbc7}.panel h2{font-size:15px;margin:0 0 12px}
+select,button{font:inherit;border:1px solid #cbd2bd;border-radius:8px;padding:9px;background:white;color:var(--ink)}button{cursor:pointer}button:hover:not(:disabled){border-color:var(--green);background:#f1f7e9}button.active{background:#e2efd7;border-color:var(--green);font-weight:bold}button:disabled{opacity:.4;cursor:not-allowed}
+#resident{width:100%;margin-bottom:14px}.resident-info{background:#eef2e5;border-radius:9px;padding:10px;font-size:12px;line-height:1.7}.preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-content:center;margin:12px 0}.preview-card{min-width:0;text-align:center;font-size:12px;color:var(--muted)}.preview canvas{display:block;width:96px;height:120px;image-rendering:pixelated;background-color:#e4e9d9;background-image:linear-gradient(45deg,#d6ddca 25%,transparent 25%),linear-gradient(-45deg,#d6ddca 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#d6ddca 75%),linear-gradient(-45deg,transparent 75%,#d6ddca 75%);background-size:12px 12px;background-position:0 0,0 6px,6px -6px,-6px 0;margin:6px auto;border:1px solid var(--line);cursor:pointer}
+.directions,.tools,.actions{display:flex;gap:7px;flex-wrap:wrap}.directions button{flex:1}.editor-wrap{overflow:auto;background:#e4e9d9;border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;justify-content:center;min-height:430px}
+#pixelCanvas{width:320px;height:400px;max-width:none;image-rendering:pixelated;cursor:crosshair;touch-action:none;background-color:#f5f5ed;background-image:linear-gradient(45deg,#e1e5d8 25%,transparent 25%),linear-gradient(-45deg,#e1e5d8 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e1e5d8 75%),linear-gradient(-45deg,transparent 75%,#e1e5d8 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.toolgroup{border:1px solid var(--line);border-radius:9px;padding:10px}.toolgroup h3{font-size:12px;margin:0 0 9px}.palette{display:flex;flex-wrap:wrap;gap:7px}.swatch{width:27px;height:27px;padding:0;border:2px solid white;outline:1px solid #bbc3b1;border-radius:6px}.swatch.selected{outline:3px solid var(--deep)}input[type=color]{width:38px;height:30px;border:0;background:none;padding:0;vertical-align:middle}.hint{font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px}.status{font-size:12px;color:var(--deep);min-height:18px;margin-top:10px;font-weight:bold}.actions{margin-top:14px}.actions button{flex:1}.danger{color:#9b443b}.footer{font-size:11px;color:var(--muted);margin-top:14px;line-height:1.6}
+@media(max-width:760px){body{padding:10px;overflow-x:hidden}.layout{grid-template-columns:minmax(0,1fr)}.toolbar{grid-template-columns:minmax(0,1fr)}.editor-wrap{justify-content:center;min-height:0;padding:8px;overflow:hidden}#pixelCanvas{width:min(100%,288px);max-width:100%;height:auto;aspect-ratio:16/20}.top{align-items:flex-start;flex-direction:column}select{font-size:16px}.swatch{width:32px;height:32px}.actions button,.directions button,.tools button{min-height:38px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <h1>OUR LITTLE HOME · PIXEL EDITOR</h1>
+      <div class="sub" id="editorSub">입주민 캐릭터를 방향별로 한 픽셀씩 수정하고 Firebase에 실시간 반영하는 편집실</div>
+    </div>
+    <div class="top-btns">
+      <button id="worldBtn">← 월드로 돌아가기</button>
+      <button id="backBtn">캐릭터 시트</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="panel">
+      <h2>① 캐릭터 선택</h2>
+      <select id="resident"></select>
+      <div id="residentInfo" class="resident-info"></div>
+      <h2 style="margin-top:18px">② 방향별 미리보기</h2>
+      <div class="preview">
+        <div class="preview-card">앞모습<canvas id="pvDown" width="16" height="20"></canvas></div>
+        <div class="preview-card">뒷모습<canvas id="pvUp" width="16" height="20"></canvas></div>
+        <div class="preview-card">오른쪽 옆모습<canvas id="pvSide" width="16" height="20"></canvas></div>
+        <div class="preview-card">왼쪽 옆모습(반전)<canvas id="pvSideLeft" width="16" height="20"></canvas></div>
+      </div>
+      <div class="hint">옆모습은 오른쪽을 기준으로 한 번만 편집하면 돼요. 저장한 도트는 왼쪽으로 이동할 때 자동으로 좌우 반전되어 적용돼요.</div>
+    </aside>
+
+    <section class="panel">
+      <h2>③ 방향 선택</h2>
+      <div class="directions">
+        <button data-dir="down" class="active">앞모습</button>
+        <button data-dir="up">뒷모습</button>
+        <button data-dir="right">옆모습(오른쪽 기준)</button>
+      </div>
+
+      <h2 style="margin-top:16px">④ 도트 캔버스</h2>
+      <div class="editor-wrap"><canvas id="pixelCanvas" width="16" height="20"></canvas></div>
+
+      <div class="toolbar">
+        <div class="toolgroup">
+          <h3>도구</h3>
+          <div class="tools">
+            <button data-tool="pencil" class="active">연필</button>
+            <button data-tool="eraser">지우개</button>
+            <button data-tool="eyedropper">색상 추출</button>
+            <button id="gridBtn" class="active">격자 표시</button>
+          </div>
+        </div>
+        <div class="toolgroup">
+          <h3>색상 팔레트</h3>
+          <div id="palette" class="palette"></div>
+          <div style="margin-top:9px;font-size:12px">직접 색상 <input type="color" id="customColor" value="#34372d"></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="undoBtn" disabled>↶ 실행 취소</button>
+        <button id="redoBtn" disabled>↷ 다시 실행</button>
+        <button id="resetBtn" class="danger">현재 방향 원본 복구</button>
+      </div>
+      <div class="actions">
+        <button id="saveBtn">Firebase에 저장하고 게임에 적용</button>
+        <button id="exportBtn">현재 방향 PNG 저장</button>
+        <button id="jsonBtn">수정 데이터 내보내기</button>
+      </div>
+      <div id="status" class="status" aria-live="polite">인증 확인 중...</div>
+      <div class="footer">일반 입주민은 본인 캐릭터를 편집할 수 있으며, 관리자(10번 시율)는 23명 전체 캐릭터를 편집할 수 있어요. 저장 버튼을 누르면 Firebase에 반영되어 접속 중인 모든 친구 화면에 바로 적용돼요.</div>
+    </section>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/characters.js"></script>
+<script>
+(() => {
+  'use strict';
+  const KEY = 'olh_pixel_edits_v1';
+  const ERASE_TOKEN = '__ERASE__';
+  const $ = id => document.getElementById(id);
+
+  let myResident = null;
+  let isAdmin = false;
+  let resident = RESIDENTS[0];
+  let dir = 'down';
+  let tool = 'pencil';
+  let color = '#34372d';
+  let showGrid = true;
+  let history = [];
+  let redo = [];
+  let drawing = false;
+  let allEdits = {};
+
+  const canvas = $('pixelCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const palette = ['#000000','#ffffff','#FFE4CD','#2E2522','#7A5234','#3B2A20','#B5E61D','#2F3544','#1B2030','#2B3350','#E4F2FF','#8C8C98','#C8602A','#7A4B2A','#E8C19A','#FFB6C1','#6B8EAF','#9B7653'];
+
+  function cloneEdits(obj) {
+    return JSON.parse(JSON.stringify(obj || {}));
+  }
+
+  function currentPatch() {
+    return (allEdits[resident.id] && allEdits[resident.id][dir]) || {};
+  }
+
+  function applyEditsToCache() {
+    setRemotePixelEdits(allEdits);
+    try { localStorage.setItem(KEY, JSON.stringify(allEdits)); } catch {}
+  }
+
+  function buildCompositeSprite() {
+    const base = makeBaseSprite(resident, dir, 0);
+    const b = base.getContext('2d');
+    const im = b.getImageData(0, 0, 16, 20);
+    const patch = currentPatch();
+    for (const [k, v] of Object.entries(patch)) {
+      const i = Number(k);
+      if (!Number.isInteger(i) || i < 0 || i >= 320) continue;
+      const o = i * 4;
+      if (v === null || v === ERASE_TOKEN) {
+        im.data.set([0, 0, 0, 0], o);
+      } else if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) {
+        const n = parseInt(v.slice(1), 16);
+        im.data.set([(n >> 16) & 255, (n >> 8) & 255, n & 255, 255], o);
+      }
+    }
+    b.putImageData(im, 0, 0);
+    return base;
+  }
+
+  function render() {
+    applyEditsToCache();
+    const composite = buildCompositeSprite();
+    ctx.clearRect(0, 0, 16, 20);
+    ctx.drawImage(composite, 0, 0);
+
+    if (showGrid) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(55,65,45,.28)';
+      ctx.lineWidth = 0.045;
+      for (let x = 0; x <= 16; x++) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 20); ctx.stroke(); }
+      for (let y = 0; y <= 20; y++) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(16, y); ctx.stroke(); }
+      ctx.restore();
+    }
+
+    updatePreviews();
+    $('undoBtn').disabled = !history.length;
+    $('redoBtn').disabled = !redo.length;
+  }
+
+  function updatePreviews() {
+    [['down', 'pvDown'], ['up', 'pvUp'], ['right', 'pvSide'], ['left', 'pvSideLeft']].forEach(([d, id]) => {
+      const c = $(id);
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, 16, 20);
+      g.drawImage(makeSprite(resident, d, 0), 0, 0);
+    });
+  }
+
+  function setStatus(s) { $('status').textContent = s; }
+
+  function snapshot() {
+    history.push(JSON.stringify(allEdits));
+    if (history.length > 80) history.shift();
+    redo = [];
+  }
+
+  function paintPixel(x, y, value) {
+    if (!allEdits[resident.id]) allEdits[resident.id] = {};
+    if (!allEdits[resident.id][dir]) allEdits[resident.id][dir] = {};
+    allEdits[resident.id][dir][String(y * 16 + x)] = value;
+  }
+
+  function pick(x, y) {
+    const composite = buildCompositeSprite();
+    const d = composite.getContext('2d').getImageData(x, y, 1, 1).data;
+    if (d[3] === 0) return '#ffffff';
+    return '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function applyAt(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * 16);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * 20);
+    if (x < 0 || x > 15 || y < 0 || y > 19) return;
+    if (tool === 'eyedropper') {
+      color = pick(x, y);
+      $('customColor').value = color;
+      buildPalette();
+      setStatus('색상을 추출했어요: ' + color);
+      return;
+    }
+    snapshot();
+    paintPixel(x, y, tool === 'eraser' ? ERASE_TOKEN : color);
+    render();
+    setStatus(`(${x}, ${y}) 도트 수정됨 · 저장 버튼을 누르면 온라인에 반영돼요.`);
+  }
+
+  function buildPalette() {
+    const p = $('palette');
+    p.innerHTML = '';
+    palette.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch' + (c.toLowerCase() === color.toLowerCase() ? ' selected' : '');
+      b.style.background = c;
+      b.title = c;
+      b.onclick = () => { color = c; $('customColor').value = c; buildPalette(); };
+      p.append(b);
+    });
+  }
+
+  function loadResident() {
+    resident = RESIDENTS.find(r => r.id === $('resident').value) || myResident || RESIDENTS[0];
+    $('residentInfo').innerHTML =
+      `<b>${resident.id} · ${resident.name}</b><br>` +
+      `캐릭터 도트 편집 · ${dir === 'right' ? '오른쪽 옆모습' : dir === 'left' ? '왼쪽 옆모습' : dir === 'up' ? '뒷모습' : '앞모습'}`;
+    history = [];
+    redo = [];
+    render();
+    setStatus(`${resident.id}번 ${resident.name} 캐릭터를 불러왔어요.`);
+  }
+
+  $('resident').onchange = loadResident;
+  document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => {
+    dir = b.dataset.dir;
+    document.querySelectorAll('[data-dir]').forEach(x => x.classList.toggle('active', x === b));
+    render();
+  });
+  [['pvDown', 'down'], ['pvUp', 'up'], ['pvSide', 'right']].forEach(([id, d]) => {
+    $(id).onclick = () => {
+      dir = d;
+      document.querySelectorAll('[data-dir]').forEach(x => x.classList.toggle('active', x.dataset.dir === d));
+      render();
+    };
+  });
+  document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+    tool = b.dataset.tool;
+    document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
+  });
+  $('customColor').oninput = e => { color = e.target.value; buildPalette(); };
+
+  canvas.addEventListener('pointerdown', e => { drawing = true; canvas.setPointerCapture(e.pointerId); applyAt(e); });
+  canvas.addEventListener('pointermove', e => {
+    if (!drawing || tool === 'eyedropper') return;
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * 16);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * 20);
+    if (x < 0 || x >= 16 || y < 0 || y >= 20) return;
+    const val = tool === 'eraser' ? ERASE_TOKEN : color;
+    const old = allEdits[resident.id] && allEdits[resident.id][dir] && allEdits[resident.id][dir][String(y * 16 + x)];
+    if (old !== val) {
+      paintPixel(x, y, val);
+      render();
+    }
+  });
+  canvas.addEventListener('pointerup', () => { drawing = false; });
+  canvas.addEventListener('pointercancel', () => { drawing = false; });
+
+  $('gridBtn').onclick = () => { showGrid = !showGrid; $('gridBtn').classList.toggle('active', showGrid); render(); };
+  $('undoBtn').onclick = () => {
+    if (!history.length) return;
+    redo.push(JSON.stringify(allEdits));
+    allEdits = JSON.parse(history.pop());
+    render();
+    setStatus('실행 취소했어요.');
+  };
+  $('redoBtn').onclick = () => {
+    if (!redo.length) return;
+    history.push(JSON.stringify(allEdits));
+    allEdits = JSON.parse(redo.pop());
+    render();
+    setStatus('다시 실행했어요.');
+  };
+  $('resetBtn').onclick = () => {
+    if (!confirm('현재 방향의 수정 내용을 모두 지우고 원본으로 복구할까요?')) return;
+    snapshot();
+    if (allEdits[resident.id]) delete allEdits[resident.id][dir];
+    render();
+    setStatus('현재 방향을 원본으로 복구했어요. 저장 버튼을 눌러 Firebase에 반영해 주세요.');
+  };
+
+  $('saveBtn').onclick = async () => {
+    if (!myResident) return;
+    $('saveBtn').disabled = true;
+    setStatus('Firebase에 저장하는 중...');
+    try {
+      const dirs = ['down', 'up', 'right'];
+      for (const d of dirs) {
+        const patch = allEdits[resident.id] && allEdits[resident.id][d];
+        await OLHFirebase.savePixelEdit(resident.id, d, patch || null);
+      }
+      render();
+      setStatus('저장 완료! 모든 접속자 화면에 수정된 캐릭터가 실시간 적용돼요.');
+    } catch (err) {
+      setStatus('저장 실패: ' + err.message);
+    } finally {
+      $('saveBtn').disabled = false;
+    }
+  };
+
+  $('exportBtn').onclick = () => {
+    const c = buildCompositeSprite();
+    const a = document.createElement('a');
+    a.download = `resident-${resident.id}-${dir}.png`;
+    a.href = c.toDataURL();
+    a.click();
+    setStatus('현재 방향 PNG를 저장했어요.');
+  };
+
+  $('jsonBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(allEdits, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'our-little-home-pixel-edits.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus('전체 도트 수정 데이터를 내보냈어요.');
+  };
+
+  $('worldBtn').onclick = () => { location.href = 'game.html'; };
+  $('backBtn').onclick = () => { location.href = 'characters.html'; };
+
+  buildPalette();
+
+  // 인증 후 본인(관리자는 전체) 편집 활성화
+  try {
+    OLHFirebase.watchAuthState(state => {
+      if (!state.authenticated || !state.resident) {
+        location.replace('index.html');
+        return;
+      }
+      if (myResident) return;
+      myResident = state.resident;
+      isAdmin = !!state.isAdmin;
+
+      const list = isAdmin ? RESIDENTS : [myResident];
+      $('resident').innerHTML = '';
+      list.forEach(r => {
+        const o = document.createElement('option');
+        o.value = r.id;
+        o.textContent = `${r.id} · ${r.name}`;
+        $('resident').append(o);
+      });
+      $('resident').value = myResident.id;
+      $('editorSub').textContent = isAdmin
+        ? '관리자(10번 시율) 권한으로 23명 전체 캐릭터 도트를 수정할 수 있어요.'
+        : `${myResident.id}번 ${myResident.name}님의 캐릭터 도트를 수정하는 편집실`;
+
+      OLHFirebase.watchAllPixelEdits(remoteEdits => {
+        allEdits = cloneEdits(remoteEdits);
+        loadResident();
+      });
+    });
+  } catch (err) {
+    setStatus('Firebase 오류: ' + err.message);
+  }
+})();
+</script>
+</body>
+</html>

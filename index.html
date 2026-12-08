@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OUR LITTLE HOME ONLINE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<link rel="stylesheet" href="css/main.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <h1>OUR LITTLE HOME</h1>
+    <p class="login-sub">입주 티켓의 주민 번호와 개인 입주 코드를 입력해 주세요.</p>
+
+    <div id="sessionBanner" class="session-banner" hidden>
+      <p id="sessionText"></p>
+      <div class="session-actions">
+        <button type="button" id="continueBtn">월드로 바로 입장</button>
+        <button type="button" id="switchBtn" class="btn-secondary">다른 주민으로 로그인</button>
+      </div>
+    </div>
+
+    <form id="loginForm" class="login-form" novalidate>
+      <div class="login-preview-box">
+        <canvas id="loginPreview" width="16" height="20" aria-label="선택한 주민 캐릭터 미리보기"></canvas>
+        <div class="login-preview-meta">
+          <b id="previewName">주민을 선택해 주세요</b>
+          <small id="previewDesc">02~19, 21~25번 (총 23명)</small>
+        </div>
+      </div>
+
+      <label class="field-label" for="residentNumber">주민 번호</label>
+      <div class="resident-input-row">
+        <input id="residentNumber" type="text" inputmode="numeric" maxlength="2" placeholder="예: 03" autocomplete="username">
+        <select id="residentSelect" aria-label="입주민 목록 선택">
+          <option value="">주민 선택...</option>
+        </select>
+      </div>
+
+      <label class="field-label" for="code">개인 입주 코드</label>
+      <div class="code-input-row">
+        <input id="code" type="password" placeholder="예: 03-K7M2QX" autocomplete="current-password">
+        <button type="button" id="toggleCode" class="btn-secondary btn-mini" aria-label="코드 보기 전환">보기</button>
+      </div>
+
+      <div id="loginError" class="login-error" role="alert" hidden></div>
+
+      <button type="submit" id="enter">입주하기</button>
+    </form>
+
+    <p class="hint">
+      입주 계정은 관리자(10번 시율)가 사전에 발급해요.<br>
+      입주 코드를 분실했다면 관리자에게 문의해 주세요.
+    </p>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-service.js"></script>
+  <script src="js/characters.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const $ = id => document.getElementById(id);
+      const numInput = $('residentNumber');
+      const selectEl = $('residentSelect');
+      const codeInput = $('code');
+      const enterBtn = $('enter');
+      const errBox = $('loginError');
+      const form = $('loginForm');
+      const previewCanvas = $('loginPreview');
+      const previewCtx = previewCanvas.getContext('2d');
+      previewCtx.imageSmoothingEnabled = false;
+
+      // 23명 입주민 목록 채우기 (01번, 20번 제외 / 09번 건영 포함)
+      RESIDENTS.forEach(r => {
+        const b = getResidentBuilding(r.id);
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.id}번 ${r.name} (${b ? b.name : ''})`;
+        selectEl.append(opt);
+      });
+
+      function showError(msg) {
+        errBox.textContent = msg;
+        errBox.hidden = !msg;
+      }
+
+      function updatePreview(id) {
+        const r = id ? getResidentById(id) : null;
+        previewCtx.clearRect(0, 0, 16, 20);
+        if (!r) {
+          $('previewName').textContent = '주민을 선택해 주세요';
+          $('previewDesc').textContent = '02~19, 21~25번 (총 23명)';
+          return;
+        }
+        const b = getResidentBuilding(r.id);
+        previewCtx.drawImage(makeSprite(r, 'down', 0), 0, 0);
+        $('previewName').textContent = `${r.id}번 ${r.name}${r.isAdmin ? ' · 관리자' : ''}`;
+        $('previewDesc').textContent = `${b ? b.name : ''} · ${r.bio || '우리 작은 집 입주민'}`;
+      }
+
+      selectEl.addEventListener('change', () => {
+        numInput.value = selectEl.value;
+        updatePreview(selectEl.value);
+        showError('');
+      });
+
+      numInput.addEventListener('input', () => {
+        const norm = normalizeResidentId(numInput.value);
+        selectEl.value = norm || '';
+        updatePreview(norm);
+        showError('');
+      });
+
+      $('toggleCode').addEventListener('click', () => {
+        const isPw = codeInput.type === 'password';
+        codeInput.type = isPw ? 'text' : 'password';
+        $('toggleCode').textContent = isPw ? '숨김' : '보기';
+      });
+
+      // 이미 로그인된 세션 확인
+      try {
+        OLHFirebase.watchAuthState(state => {
+          if (state.authenticated && state.resident) {
+            const r = state.resident;
+            $('sessionBanner').hidden = false;
+            $('sessionText').textContent = `이미 ${r.id}번 ${r.name}님으로 로그인되어 있어요.`;
+            selectEl.value = r.id;
+            numInput.value = r.id;
+            updatePreview(r.id);
+          } else {
+            $('sessionBanner').hidden = true;
+            if (state.invalidAccount) {
+              showError('등록된 23명의 입주민 계정이 아니어서 로그아웃되었어요.');
+            }
+          }
+        });
+      } catch (e) {
+        showError(e.message);
+      }
+
+      $('continueBtn').addEventListener('click', () => {
+        location.href = 'game.html';
+      });
+
+      $('switchBtn').addEventListener('click', async () => {
+        await OLHFirebase.logout('');
+        $('sessionBanner').hidden = true;
+        codeInput.value = '';
+        codeInput.focus();
+      });
+
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        showError('');
+        const rawId = selectEl.value || numInput.value;
+        const normId = normalizeResidentId(rawId);
+        if (!normId) {
+          showError('유효한 주민 번호(02~19, 21~25)를 선택하거나 입력해 주세요.');
+          numInput.focus();
+          return;
+        }
+        const code = codeInput.value.trim();
+        if (!code) {
+          showError('개인 입주 코드를 입력해 주세요.');
+          codeInput.focus();
+          return;
+        }
+
+        enterBtn.disabled = true;
+        enterBtn.textContent = '인증 중...';
+        try {
+          await OLHFirebase.loginWithResidentCode(normId, code);
+          location.href = 'game.html';
+        } catch (err) {
+          showError(err.message || '로그인 중 오류가 발생했어요.');
+          enterBtn.disabled = false;
+          enterBtn.textContent = '입주하기';
+        }
+      });
+
+      updatePreview('');
+    })();
+  </script>
+</body>
+</html>

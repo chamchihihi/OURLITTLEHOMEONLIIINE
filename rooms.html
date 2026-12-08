@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · MY ROOM</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<link rel="stylesheet" href="css/rooms.css">
+</head>
+<body>
+<header class="top">
+  <a href="game.html" class="back">← 월드로</a>
+  <div><b>OUR LITTLE HOME</b><small id="studioSubtitle">MY ROOM STUDIO</small></div>
+  <div class="top-status">
+    <span class="saved" id="saveState">● 인증 확인 중...</span>
+    <button type="button" id="logoutBtn" class="mini-top-btn">로그아웃</button>
+  </div>
+</header>
+
+<div id="visitBanner" class="visit-banner" hidden>
+  <span id="visitBannerText">방문 모드</span>
+  <div class="visit-banner-actions">
+    <button type="button" id="leaveVisitBtn">방문 종료하고 월드로</button>
+  </div>
+</div>
+
+<div id="roomToastArea" class="room-toast-area" aria-live="polite"></div>
+
+<main class="app" id="roomApp">
+  <aside class="sidebar" id="editSidebar">
+    <h1 id="sidebarHeading">개인 방 관리</h1>
+    <p class="muted" id="sidebarDesc">본인 방을 꾸미고 Firebase에 실시간으로 저장해요.</p>
+    <label for="residentSelect">입주민 선택 (본인 방 편집)</label>
+    <select id="residentSelect"></select>
+    <div class="room-id" id="roomId">ROOM --</div>
+    <div class="owner-card">
+      <div class="avatar"><canvas id="ownerAvatarCanvas" width="16" height="20"></canvas></div>
+      <div><b id="residentName">입주민</b><small id="ownerSub">개인 생활 공간</small></div>
+    </div>
+
+    <div id="editOnlyControls">
+      <h2>기본 가구</h2>
+      <div class="catalog" id="catalog"></div>
+      <h2>내가 만든 가구</h2>
+      <div class="catalog" id="customCatalog"></div>
+
+      <section class="pixel-maker">
+        <h2>도트 가구 제작실</h2>
+        <label for="customName">가구 이름</label>
+        <input id="customName" maxlength="16" value="나만의 가구" placeholder="가구 이름">
+        <div class="pixel-stage"><canvas id="pixelCanvas" width="16" height="16" aria-label="16 곱하기 16 도트 캔버스"></canvas></div>
+        <div class="pixel-tools">
+          <button type="button" id="pencilBtn" class="active">연필</button>
+          <button type="button" id="eraserPixelBtn">지우개</button>
+          <button type="button" id="clearPixelBtn">초기화</button>
+        </div>
+        <div class="pixel-palette" id="pixelPalette"></div>
+        <label class="custom-color-label">직접 색상 <input type="color" id="pixelColor" value="#8b5a3c"></label>
+        <button type="button" class="make-btn" id="makeFurnitureBtn">가구 저장하기</button>
+        <p class="hint">16×16 캔버스에 직접 도트를 찍어 가구를 만들어요. 저장한 가구는 Firebase에 동기화돼 친구들이 내 방에 놀러와도 볼 수 있어요.</p>
+      </section>
+
+      <div class="tools">
+        <button type="button" id="eraseBtn">지우개</button>
+        <button type="button" id="clearBtn">방 비우기</button>
+      </div>
+      <div class="tools">
+        <button type="button" id="importLocalBtn" class="btn-muted">기존 로컬 방 불러오기</button>
+      </div>
+      <p class="hint">가구를 선택한 뒤 방의 원하는 칸을 누르면 배치돼요. 놓인 가구를 다시 누르면 선택돼서 이동·회전할 수 있어요.</p>
+    </div>
+
+    <div id="visitNoticeBox" class="visit-notice-box" hidden>
+      <p><b>👀 구경 전용 방문 모드</b></p>
+      <p>방 주인의 허락을 받아 입장했어요. 방을 구경하고 오른쪽 방 안 대화창에서 이야기할 수 있어요. 가구를 옮기거나 삭제할 수는 없어요.</p>
+    </div>
+  </aside>
+
+  <section class="workspace">
+    <div class="toolbar">
+      <div>
+        <b id="roomTitle">방 불러오는 중...</b>
+        <small id="roomSub">16 × 12 타일 · 탑뷰 · 픽셀 가구 편집</small>
+      </div>
+      <div class="actions" id="editActions">
+        <button type="button" id="lightBtn">💡 방 불빛: 꺼짐</button>
+        <button type="button" id="wallBtn">벽 색상 바꾸기</button>
+        <button type="button" id="floorBtn">바닥 바꾸기</button>
+        <button type="button" id="rotateBtn">선택 가구 회전</button>
+        <button type="button" id="deleteBtn">선택 가구 삭제</button>
+        <button type="button" class="primary" id="saveBtn">저장하기</button>
+      </div>
+    </div>
+
+    <div class="room-stage-row">
+      <div class="room-wrap">
+        <div class="room" id="room" aria-label="방 편집 영역"></div>
+      </div>
+
+      <aside class="room-chat-panel" id="roomChatPanel">
+        <div class="room-chat-head">
+          <b id="roomChatTitle">💬 방 안 대화</b>
+          <small id="roomVisitorsInfo"></small>
+        </div>
+        <div id="roomChatLog" class="room-chat-log"></div>
+        <form id="roomChatForm" class="room-chat-form">
+          <input id="roomChatInput" maxlength="100" placeholder="방 안에서 메시지 입력" autocomplete="off">
+          <button type="submit">보내기</button>
+        </form>
+      </aside>
+    </div>
+
+    <div class="bottom">
+      <span id="modeLabel">OWNER EDIT MODE</span>
+      <span id="objectCount">배치된 가구 0개</span>
+    </div>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/rooms.js"></script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>OUR LITTLE HOME ONLINE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="top-left">
+    <b>OUR LITTLE HOME ONLINE</b>
+    <span id="meBadge" class="me-badge">인증 확인 중...</span>
+    <span id="timeBadge" class="time-badge" title="월드 전체 공통 시간대">☀️ 낮</span>
+  </div>
+  <div class="top-right">
+    <button type="button" id="lightToggleBtn" class="top-btn" title="내 방 창문 불빛 켜기/끄기">💡 방 불빛</button>
+    <button type="button" id="seasonBtn" class="top-btn" title="동복 / 하복 전환">👕 동복</button>
+    <button type="button" id="windowsBtn" class="top-btn" title="A·B·C동 23개 창문 한눈에 보기">🏢 창문(23)</button>
+    <a href="rooms.html" class="top-link">내 방 꾸미기 ↗</a>
+    <a href="editor.html" class="top-link">도트 편집실 ↗</a>
+    <a href="characters.html" class="top-link">캐릭터 시트</a>
+    <button type="button" id="adminBtn" class="top-btn admin-only" hidden>🛠 관리자</button>
+    <span id="status" class="conn-status">● 연결 중...</span>
+    <button type="button" id="logoutBtn" class="top-btn btn-secondary">로그아웃</button>
+  </div>
+</header>
+
+<div id="noticeBar" class="notice-bar" hidden>
+  <span class="notice-tag">📢 공지</span>
+  <span id="noticeText"></span>
+  <small id="noticeMeta"></small>
+</div>
+
+<div id="visitToastArea" class="visit-toast-area" aria-live="polite"></div>
+
+<div class="tabs">
+  <button data-tab="friends">친구 <span id="tabOnlineCount"></span></button>
+  <button data-tab="world" class="on">월드</button>
+  <button data-tab="chat">채팅 <span id="tabUnreadBadge" class="unread-dot" hidden></span></button>
+</div>
+
+<div class="layout" data-show="world">
+  <aside class="panel" id="friends">
+    <div class="panel-head">
+      <h2>입주민 (<span id="onlineCount">0</span>/23)</h2>
+      <label class="mini-toggle" title="오프라인 주민을 반투명 미리보기 NPC로 지도에 표시">
+        <input type="checkbox" id="showOfflineNpc"> 오프라인 NPC
+      </label>
+    </div>
+    <ul id="friendList"></ul>
+  </aside>
+
+  <section class="stage">
+    <div class="screen" id="screen">
+      <canvas id="game" width="320" height="180"></canvas>
+      <div id="overlay"></div>
+      <div id="hoverTip" class="hover-tip" hidden></div>
+    </div>
+    <div class="stage-hint">이동: WASD / 방향키 · 창문/친구 클릭: 프로필 &amp; 방 방문</div>
+    <div class="pad" id="pad">
+      <button data-d="up" aria-label="위로">▲</button>
+      <button data-d="left" aria-label="왼쪽으로">◀</button>
+      <button data-d="down" aria-label="아래로">▼</button>
+      <button data-d="right" aria-label="오른쪽으로">▶</button>
+    </div>
+  </section>
+
+  <aside class="panel" id="chat">
+    <div class="chat-mode-tabs">
+      <button type="button" id="tabGlobalChat" class="chat-tab on">전체 채팅</button>
+      <button type="button" id="tabDmChat" class="chat-tab">개인 채팅 <span id="dmUnreadCount" class="badge" hidden>0</span></button>
+    </div>
+
+    <div id="globalChatPane" class="chat-pane">
+      <div id="log" class="chat-log"></div>
+      <form id="chatForm" class="chat-form">
+        <input id="msg" maxlength="100" placeholder="전체 채팅 메시지 입력" autocomplete="off">
+        <button type="submit">보내기</button>
+      </form>
+    </div>
+
+    <div id="dmChatPane" class="chat-pane" hidden>
+      <div class="dm-bar">
+        <select id="dmPeerSelect" aria-label="개인 채팅 상대 선택">
+          <option value="">대화할 친구를 선택하세요</option>
+        </select>
+      </div>
+      <div id="dmHint" class="dm-security-hint">대화 당사자 두 명만 읽을 수 있는 1:1 비공개 채팅이에요.</div>
+      <div id="dmLog" class="chat-log"></div>
+      <form id="dmForm" class="chat-form">
+        <input id="dmMsg" maxlength="120" placeholder="친구에게 1:1 메시지 입력" autocomplete="off" disabled>
+        <button type="submit" id="dmSendBtn" disabled>보내기</button>
+      </form>
+    </div>
+  </aside>
+</div>
+
+<!-- 주민 프로필 & 방 방문 모달 -->
+<div id="profileModal" class="modal-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="modal-head">
+      <h3 id="profileTitle">입주민 프로필</h3>
+      <button type="button" class="modal-close" data-close="profileModal">✕</button>
+    </div>
+    <div class="profile-body">
+      <canvas id="profileSprite" width="16" height="20"></canvas>
+      <div class="profile-info">
+        <div class="profile-badges">
+          <span id="profileOnlineBadge" class="pill">오프라인</span>
+          <span id="profileLightBadge" class="pill">불 꺼짐</span>
+          <span id="profileBuildingBadge" class="pill">A동</span>
+        </div>
+        <p id="profileBio" class="profile-bio"></p>
+        <p id="profileAnimals" class="profile-meta"></p>
+        <p id="profileLastSeen" class="profile-meta"></p>
+      </div>
+    </div>
+    <div id="profileVisitStatus" class="visit-status-box" hidden></div>
+    <div id="profileActions" class="modal-actions"></div>
+  </div>
+</div>
+
+<!-- A·B·C동 23개 창문 한눈에 보기 모달 -->
+<div id="windowsModal" class="modal-backdrop" hidden>
+  <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="windowsTitle">
+    <div class="modal-head">
+      <h3 id="windowsTitle">🏢 A·B·C동 창문 현황 (23세대)</h3>
+      <button type="button" class="modal-close" data-close="windowsModal">✕</button>
+    </div>
+    <p class="modal-sub">창문 불빛(💡)과 실제 접속 상태(● 온라인)는 별도로 표시돼요. 창문을 누르면 프로필과 방 방문 요청을 열 수 있어요.</p>
+    <div id="windowsGrid" class="buildings-grid"></div>
+  </div>
+</div>
+
+<!-- 관리자(10번 시율) 전용 패널 모달 -->
+<div id="adminModal" class="modal-backdrop" hidden>
+  <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <div class="modal-head">
+      <h3 id="adminTitle">🛠 관리자 패널 (10번 시율)</h3>
+      <button type="button" class="modal-close" data-close="adminModal">✕</button>
+    </div>
+
+    <div class="admin-sections">
+      <section class="admin-box">
+        <h4>📢 공지사항 관리</h4>
+        <form id="noticeForm" class="admin-row">
+          <input id="noticeInput" maxlength="140" placeholder="월드 상단에 띄울 공지사항을 입력하세요">
+          <button type="submit">공지 게시</button>
+          <button type="button" id="clearNoticeBtn" class="btn-secondary">공지 내리기</button>
+        </form>
+      </section>
+
+      <section class="admin-box">
+        <h4>🕒 월드 전체 낮/밤 시간 설정</h4>
+        <div class="admin-row">
+          <select id="timeModeSelect">
+            <option value="realtime">실시간 한국 시간 (KST 자동 동기화)</option>
+            <option value="cycle">공용 빠른 순환 (24분 = 1일)</option>
+            <option value="day">낮 고정</option>
+            <option value="sunset">노을 고정</option>
+            <option value="night">밤 고정</option>
+          </select>
+          <button type="button" id="saveTimeModeBtn">전체 월드 적용</button>
+        </div>
+      </section>
+
+      <section class="admin-box">
+        <h4>👥 전체 입주민 접속 현황 (23명)</h4>
+        <div id="adminSummary" class="admin-summary"></div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr><th>번호</th><th>이름</th><th>동</th><th>접속</th><th>방 불빛</th><th>위치</th><th>최근 접속</th></tr>
+            </thead>
+            <tbody id="adminResidentBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-box">
+        <h4>💬 전체 채팅 관리 (최근 메시지 삭제)</h4>
+        <div id="adminChatList" class="admin-chat-list"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
