@@ -14,6 +14,25 @@ const ANIMAL = { // 머리 위에 올라가는 동물 6x4
   redpanda: { c: { R: '#C8602A', W: '#FFF4E6', K: '#2A1A14' }, r: ["WR..RW", "RRRRRR", "RKRRKR", ".RWWR."] },
   raccoon:  { c: { G: '#8C8C98', W: '#F2F2F2', K: '#2A2A2A' }, r: ["G....G", "GGGGGG", "KKGGKK", ".GWWG."] },
   monkey:   { c: { B: '#7A4B2A', T: '#E8C19A', K: '#2A1A14' }, r: ["BB..BB", "BBBBBB", "BTKKTB", ".TTTT."] },
+  koreanDragon: { c: { T: '#2F8F83', G: '#E7C65A', K: '#214D4A' }, r: ["...TGG....GTT...", "..TGGTTTTTTGGT..", ".TGKTTTTTTTTKGT.", "TTTTTTTTTTTTTTTT"] },
+  corgi: { c: { B: '#B97845', T: '#F4D8B5', K: '#2A1A14' }, r: ["BT....TB", "BBBBBBBB", "BKBBBBKB", ".BTTTTB."] },
+  chihuahua: { c: { B: '#D9AD78', T: '#F4D8B5', K: '#2A1A14' }, r: ["BT....TB", "BBBBBBBB", "BKBBBKBB", ".BTTTTB."] },
+  crocodile: { c: { G: '#4F6D5A', T: '#8CA58B', K: '#20352A' }, r: ["GG....GG", "GGGGGGGG", "GKGGGGKG", ".GTTTTG."] },
+  panda: { c: { W: '#F2F2F2', K: '#2A2A2A' }, r: ["WK....KW", "WWWWWWWW", "KKWWWWKK", ".WKKKKW."] },
+  snake: { c: { G: '#4F9D69', T: '#D9AD78', K: '#20352A' }, r: ["GG....GG", ".GGGGGG.", "..GKKG..", ".TTTTT."] },
+  cat: { c: { G: '#9EB9CA', T: '#F4D8B5', K: '#2A2A2A' }, r: ["GT....TG", "GGGGGGGG", "GKKGGKKG", ".GTTTTG."] },
+  squirrel: { c: { B: '#A8663E', T: '#E8C19A', K: '#2A1A14' }, r: ["BB....BB", "BBBBBBBB", "BKBBBKBB", ".BTTTTB."] },
+  guineaPig: { c: { W: '#F2F2F2', B: '#D8A6A6', K: '#2A2A2A' }, r: ["WB....BW", "BBBBBBBB", "WKKBBKKW", ".BWWWWB."] },
+  orca: { c: { K: '#1F2933', W: '#F2F2F2', B: '#547B9B' }, r: ["KB....BK", "KKKKKKKK", "KWKKKKWK", ".KWWWWK."] },
+  parrot: { c: { G: '#4F9D69', R: '#D65C4D', Y: '#E7C65A', K: '#2A2A2A' }, r: ["GR....RG", "GGGGGGGG", "GKGGGGKG", ".RYYYYR."] },
+  dog: { c: { B: '#C1844F', T: '#F4D8B5', K: '#2A1A14' }, r: ["BT....TB", "BBBBBBBB", "BKBBBKBB", ".BTTTTB."] },
+  pigeon: { c: { G: '#A7A7A7', W: '#F2F2F2', K: '#2A2A2A' }, r: ["GW....WG", "GGGGGGGG", "GKGGGGKG", ".GWWWWG."] },
+  otter: { c: { B: '#8B6A55', T: '#D9AD78', K: '#2A1A14' }, r: ["BT....TB", "BBBBBBBB", "BKBBBKBB", ".BTTTTB."] },
+  owl: { c: { B: '#8B6A55', W: '#FFF4E6', K: '#2A1A14' }, r: ["BW....WB", "BBBBBBBB", "KWBWWBWK", ".BWWWWB."] },
+  gecko: { c: { G: '#76A85B', T: '#D9AD78', K: '#2A2A2A' }, r: ["GG....GG", "GGGGGGGG", "GKGGGGKG", ".GTTTTG."] },
+  crow: { c: { K: '#20242B', B: '#547B9B', W: '#F2F2F2' }, r: ["KB....BK", "KKKKKKKK", "KWBKKBWK", ".KBBBBK."] },
+  rabbit: { c: { W: '#F2F2F2', P: '#D8A6A6', K: '#2A2A2A' }, r: ["W....W", "WWWWWW", "WKPPKW", ".WPPW."] },
+  westernDragon: { c: { G: '#4F6D5A', R: '#D65C4D', K: '#20352A' }, r: ["GR..RG", "GGGGGG", "GKRKGG", ".GRRG."] },
 };
 const STY = { // top 윗머리 / fr 앞머리 / side 옆머리 줄 수 / tail 포니테일
   short: {}, bob: { side: 3 }, mid: { side: 5 }, long: { side: 7 }, pony: { tail: 4 }, longpony: { tail: 7 },
@@ -101,15 +120,21 @@ function makeBaseSprite(spec, dir, frame, seasonOverride) {
   if (gray) { pal.c = '#3A3A3A'; pal.p = '#8A8A8A'; }
   const c = document.createElement('canvas'); c.width = 16; c.height = 20;
   const g = c.getContext('2d');
-  const put = (rows, oy, colors) => rows.forEach((r, y) => [...r].forEach((ch, x) => {
-    if (ch === '.' || !colors[ch]) return; g.fillStyle = colors[ch]; g.fillRect(x, oy + y, 1, 1); }));
+  const put = (rows, oy, colors, ox = 0) => rows.forEach((r, y) => [...r].forEach((ch, x) => {
+    if (ch === '.' || !colors[ch] || ox + x < 0 || ox + x >= 16) return; g.fillStyle = colors[ch]; g.fillRect(ox + x, oy + y, 1, 1); }));
   const rows = rowsFor(spec, dir, season);
   rows[14] = LEGS[frame][0]; rows[15] = LEGS[frame][1];
   if (spec.style === 'buzz') for (let y = 2; y <= 6; y++) rows[y] = rows[y].replace(/h/g, 'q');
   const body = dir === 'left' ? rows.map(r => [...r].reverse().join('')) : rows;
   put(body, 4, pal);
-  const an = ANIMAL[spec.headAnimal];
-  if (an) put(an.r, 2, Object.assign({}, an.c));
+  const animalIds = Array.isArray(spec.headAnimals)
+    ? spec.headAnimals
+    : (spec.headAnimal ? [spec.headAnimal] : []);
+  const slots = animalIds.length === 3 ? [0, 5, 10] : animalIds.length === 2 ? [0, 10] : [0];
+  animalIds.forEach((animalId, index) => {
+    const an = ANIMAL[animalId];
+    if (an) put(an.r, 2, Object.assign({}, an.c), slots[index] || 0);
+  });
   return c;
 }
 

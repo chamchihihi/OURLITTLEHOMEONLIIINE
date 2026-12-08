@@ -223,6 +223,7 @@
       season: state.season === 'summer' ? 'summer' : 'winter',
       say: state.say ? String(state.say).slice(0, 100) : '',
       sayAt: Number(state.sayAt || 0),
+      location: state.location ? String(state.location).slice(0, 40) : '',
     };
 
     // 직전 전송과 완전히 동일하면 쓰기 생략
@@ -233,7 +234,8 @@
       lastPlayerPayload.moving === payload.moving &&
       lastPlayerPayload.season === payload.season &&
       lastPlayerPayload.say === payload.say &&
-      lastPlayerPayload.sayAt === payload.sayAt) {
+      lastPlayerPayload.sayAt === payload.sayAt &&
+      lastPlayerPayload.location === payload.location) {
       return;
     }
 

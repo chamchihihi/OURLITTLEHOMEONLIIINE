@@ -20,7 +20,49 @@
     ['piano','피아노'],['guitar','기타'],['pet','반려동물'],['poster','포스터'],
     ['tv','TV'],['table','테이블'],['beanbag','빈백'],['toy','인형'],
     ['partition','나무 칸막이'],['lowPartition','낮은 파티션'],['door','문'],
+    ['statue','예빈(7번) 동상'],['seaside','바닷가'],['skygrassWallpaper','하늘풀 벽지'],
+    ['flowerpot','화분'],['seed','씨앗'],['catPlush','고양이 인형'],['snowglobe','스노글로브'],
+    ['rudolph','루돌프'],['tree','트리'],['sheetMusic','피아노 악보'],['lamborghini','람보르기니'],
+    ['elephant','코끼리'],['dolhareubang','돌하르방'],
+    ['soccerBall','축구공'],['soccerShoes','축구화'],['soccerUniform','축구 유니폼'],
+    ['baseball','야구공'],['glove','글러브'],['baseballBat','야구 배트'],['battingGloves','배팅 장갑'],['baseballHelmet','야구 헬멧'],
+    ['blackHole','블랙홀'],['gamingComputer','개쩌는 컴퓨터'],['gamingPc','컴퓨터 본체'],['soundproofBooth','방음부스'],
+    ['outlet','콘센트'],['phoneCharger','핸드폰 충전기'],['nintendo','닌텐도'],
+    ['spaceTheme','우주 테마 방'],['chiikawaBook','치아카와 책'],['cashBundle','5만원 현금뭉치'],
+    ['galaxyModel','우리 은하 모형'],['lizardTerrarium','도마뱀 테라리움'],['herpCertificate','양서류·파충류 자격증'],
   ];
+  const furnitureMeta = {
+    bed: [2, 2], desk: [2, 1], chair: [1, 1], shelf: [1, 2], sofa: [3, 1], plant: [1, 1],
+    lamp: [1, 1], rug: [3, 2], piano: [3, 1], guitar: [1, 2], pet: [1, 1], poster: [1, 2],
+    tv: [2, 1], table: [2, 2], beanbag: [2, 2], toy: [1, 1], partition: [3, 1],
+    lowPartition: [3, 1], door: [1, 2], statue: [1, 2], seaside: [4, 2], skygrassWallpaper: [4, 1],
+    flowerpot: [1, 1], seed: [1, 1], catPlush: [1, 1], snowglobe: [1, 1], rudolph: [1, 1],
+    tree: [2, 3], sheetMusic: [1, 1], lamborghini: [3, 2], elephant: [2, 2], dolhareubang: [1, 2],
+    soccerBall: [1, 1], soccerShoes: [2, 1], soccerUniform: [1, 2], baseball: [1, 1], glove: [1, 1],
+    baseballBat: [1, 2], battingGloves: [2, 1], baseballHelmet: [1, 1],
+    blackHole: [2, 2], gamingComputer: [2, 2], gamingPc: [1, 2], soundproofBooth: [3, 3],
+    outlet: [1, 1], phoneCharger: [1, 1], nintendo: [2, 1],
+    spaceTheme: [4, 3], chiikawaBook: [2, 1], cashBundle: [2, 2], galaxyModel: [3, 3],
+    lizardTerrarium: [2, 2], herpCertificate: [1, 2],
+  };
+  function furnitureSize(type, rotation = 0) {
+    if (String(type).startsWith('custom:')) return [1, 1];
+    const base = furnitureMeta[type] || [1, 1];
+    return rotation % 2 ? [base[1], base[0]] : base;
+  }
+  function itemCells(item) {
+    const pos = Number(item.pos) || 0;
+    const ax = pos % 16, ay = Math.floor(pos / 16);
+    const [w, h] = furnitureSize(item.type, Number(item.rotation || 0));
+    const cells = [];
+    for (let y = ay; y < ay + h; y++) for (let x = ax; x < ax + w; x++) {
+      if (x >= 0 && x < 16 && y >= 0 && y < 12) cells.push(cellIndex(x, y));
+    }
+    return cells;
+  }
+  function itemAtCell(items, idx) {
+    return items.find(item => itemCells(item).includes(idx));
+  }
   const wallColors = ['#e9d5b9','#d9e2dc','#d8d0e8','#ead0ce','#c9d9e5','#e8dfb8'];
   const floorColors = ['#c99b70','#b88b66','#d8c4a3','#9eaa91','#b7a4c4','#d5d0c5'];
 
@@ -39,6 +81,12 @@
   let wallIndex = 0;
   let floorIndex = 0;
   let dirty = false;
+  let roomPlayers = {};
+  let roomGuestIds = new Set();
+  let roomPosition = { x: 7.5, y: 10.5 };
+  let roomDirection = 'down';
+  let roomMoveTimer = null;
+  let roomMoveDirection = null;
 
   // 도트 가구 제작기 상태
   let drawColor = palette[3];
@@ -87,6 +135,50 @@
       case 'table': rect(2,4,12,6,wood);rect(3,5,10,4,light);rect(4,10,2,4,dark);rect(10,10,2,4,dark);break;
       case 'beanbag': rect(3,5,10,8,pink);rect(4,3,8,3,'#bd8dba');rect(5,12,6,2,'#bd8dba');break;
       case 'toy': rect(4,5,8,8,pink);rect(3,3,3,4,pink);rect(10,3,3,4,pink);rect(5,7,1,1,dark);rect(10,7,1,1,dark);rect(7,9,2,1,dark);break;
+      case 'statue': {
+        const statueResident = typeof getResidentById === 'function' ? getResidentById('07') : null;
+        if (statueResident && typeof makeSprite === 'function') {
+          const statue = makeSprite(statueResident, 'down', 0, 'winter');
+          g.drawImage(statue, 2, 0, 12, 16);
+          rect(3,14,10,2,dark);
+        } else {
+          rect(6,1,4,3,cream);rect(5,4,6,5,light);rect(4,9,8,3,wood);rect(3,12,10,2,dark);rect(7,5,2,2,dark);
+        }
+        break;
+      }
+      case 'seaside': rect(1,2,14,12,'#8fc9d8');rect(2,3,12,5,'#a9e3e5');rect(2,9,12,4,'#e9d5a4');rect(3,7,4,2,'#fff8dc');rect(9,6,4,2,'#fff8dc');rect(7,3,2,6,green);rect(5,2,5,2,'#75a96d');break;
+      case 'skygrassWallpaper': rect(1,2,14,12,'#9bcfe2');rect(2,3,12,8,'#c5e8ed');rect(3,10,10,3,'#86b978');rect(4,8,2,3,green);rect(10,7,2,4,green);rect(6,4,4,2,'#ffffff');break;
+      case 'flowerpot': rect(5,10,6,4,wood);rect(4,9,8,2,light);rect(7,4,2,6,green);rect(4,5,4,4,green);rect(9,3,3,5,'#8ca58b');break;
+      case 'seed': rect(4,9,8,4,wood);rect(5,8,6,2,light);rect(7,4,2,5,green);rect(8,3,3,3,'#8ca58b');rect(6,2,2,3,green);break;
+      case 'catPlush': rect(4,6,8,8,'#d8a6a6');rect(3,3,4,5,'#d8a6a6');rect(9,3,4,5,'#d8a6a6');rect(5,8,1,1,dark);rect(10,8,1,1,dark);rect(7,10,2,1,dark);break;
+      case 'snowglobe': rect(3,11,10,3,dark);rect(4,4,8,8,'#bde3eb');rect(5,5,6,6,'#eaf7f3');rect(6,8,4,3,green);rect(7,6,2,3,wood);break;
+      case 'rudolph': rect(5,6,7,7,wood);rect(4,4,3,4,wood);rect(10,4,3,4,wood);rect(6,3,1,3,dark);rect(10,2,1,4,dark);rect(7,8,1,1,cream);rect(10,8,1,1,cream);rect(7,10,2,2,'#d65c4d');break;
+      case 'tree': rect(7,11,3,4,wood);rect(4,8,8,4,green);rect(3,5,10,4,'#3f7653');rect(5,2,6,5,'#6fa667');rect(6,4,1,1,'#e7c65a');rect(10,6,1,1,pink);rect(7,8,1,1,'#e7c65a');break;
+      case 'sheetMusic': rect(2,3,12,11,cream);rect(3,4,10,9,'#fff8ec');rect(5,6,1,6,dark);rect(8,5,1,7,dark);rect(11,7,1,5,dark);rect(5,6,7,1,dark);break;
+      case 'lamborghini': rect(2,8,12,5,dark);rect(4,5,7,4,'#e7c65a');rect(6,4,4,2,'#ffe9a3');rect(3,10,3,3,'#1f2933');rect(11,10,3,3,'#1f2933');rect(4,9,8,2,'#e7c65a');break;
+      case 'elephant': rect(4,5,8,8,'#9eb9ca');rect(3,7,3,4,'#9eb9ca');rect(11,8,3,2,'#9eb9ca');rect(5,4,2,2,'#9eb9ca');rect(9,4,2,2,'#9eb9ca');rect(6,8,1,1,dark);rect(10,8,1,1,dark);rect(2,10,3,2,'#9eb9ca');break;
+      case 'dolhareubang': rect(6,2,4,3,wood);rect(5,5,6,6,light);rect(4,11,8,3,dark);rect(7,6,2,2,dark);rect(4,4,2,3,wood);rect(10,4,2,3,wood);break;
+      case 'soccerBall': rect(5,3,6,2,'#ffffff');rect(3,5,10,7,'#ffffff');rect(5,12,6,2,'#ffffff');rect(7,6,2,2,dark);rect(4,8,2,2,dark);rect(10,8,2,2,dark);rect(7,11,2,2,dark);break;
+      case 'soccerShoes': rect(2,6,5,6,'#d65c4d');rect(9,5,5,6,'#d65c4d');rect(2,11,6,2,dark);rect(8,10,6,2,dark);rect(4,5,2,2,'#fff3cf');rect(11,4,2,2,'#fff3cf');break;
+      case 'soccerUniform': rect(4,3,8,3,'#d65c4d');rect(3,6,10,7,'#d65c4d');rect(5,7,2,6,dark);rect(9,6,2,7,dark);rect(7,4,2,9,'#fff3cf');rect(4,13,3,1,dark);rect(9,13,3,1,dark);break;
+      case 'baseball': rect(4,4,8,8,'#fff8ec');rect(5,3,2,2,'#d65c4d');rect(7,5,2,2,'#d65c4d');rect(9,7,2,2,'#d65c4d');rect(6,9,2,2,'#d65c4d');rect(8,11,2,1,'#d65c4d');break;
+      case 'glove': rect(3,5,10,8,'#c1844f');rect(5,3,3,4,'#c1844f');rect(8,2,3,5,'#c1844f');rect(11,4,2,5,'#c1844f');rect(6,7,4,4,'#d9ad78');rect(7,8,2,2,'#fff8ec');break;
+      case 'baseballBat': rect(7,1,3,12,wood);rect(6,12,5,2,dark);rect(6,2,5,2,light);break;
+      case 'battingGloves': rect(2,7,5,6,'#547b9b');rect(9,6,5,6,'#547b9b');rect(3,5,3,3,'#9eb9ca');rect(10,4,3,3,'#9eb9ca');rect(4,9,1,2,cream);rect(11,8,1,2,cream);break;
+      case 'baseballHelmet': rect(4,4,8,8,'#547b9b');rect(5,2,6,4,'#547b9b');rect(3,7,3,3,'#547b9b');rect(9,6,5,2,dark);rect(6,4,2,2,'#9eb9ca');break;
+      case 'blackHole': rect(2,2,12,12,'#1f2933');rect(4,4,8,8,'#2d2634');rect(6,6,4,4,'#000000');rect(5,5,1,1,'#bd8dba');rect(10,5,1,1,'#547b9b');rect(5,10,1,1,'#e7c65a');rect(10,10,1,1,'#d65c4d');break;
+      case 'gamingComputer': rect(2,2,12,10,dark);rect(3,3,10,8,'#1f2933');rect(4,4,8,6,'#8dd8d1');rect(5,5,2,1,'#d65c4d');rect(7,5,2,1,'#e7c65a');rect(9,5,2,1,'#bd8dba');rect(4,11,8,2,light);rect(6,13,4,1,dark);break;
+      case 'gamingPc': rect(4,2,8,12,dark);rect(5,3,6,9,'#1f2933');rect(6,4,1,6,'#d65c4d');rect(7,4,1,6,'#e7c65a');rect(8,4,1,6,'#8dd8d1');rect(9,4,1,6,'#bd8dba');rect(6,11,4,1,light);break;
+      case 'soundproofBooth': rect(1,1,14,14,dark);rect(3,3,10,10,'#6d5a73');rect(4,4,8,8,'#927b91');rect(5,5,6,6,'#c09db8');rect(7,6,2,5,dark);rect(6,11,4,1,light);break;
+      case 'outlet': rect(4,3,8,10,cream);rect(5,4,6,8,'#fff8ec');rect(6,6,1,3,dark);rect(9,6,1,3,dark);rect(7,10,2,1,wood);break;
+      case 'phoneCharger': rect(6,5,4,5,cream);rect(7,3,2,3,dark);rect(5,9,6,2,light);rect(8,10,1,4,dark);rect(9,13,3,1,dark);break;
+      case 'nintendo': rect(2,5,12,7,dark);rect(3,4,5,8,'#d65c4d');rect(8,4,5,8,'#547b9b');rect(5,6,6,4,'#8dd8d1');rect(6,7,1,1,dark);rect(9,7,1,1,dark);rect(4,13,2,1,dark);rect(10,13,2,1,dark);break;
+      case 'spaceTheme': rect(1,1,14,14,'#182442');rect(2,2,12,12,'#283b69');rect(3,4,1,1,'#ffffff');rect(6,2,1,1,'#e7c65a');rect(11,4,1,1,'#ffffff');rect(4,9,1,1,'#bd8dba');rect(9,11,1,1,'#8dd8d1');rect(12,8,1,1,'#ffffff');rect(5,6,6,5,'#394f89');rect(7,5,2,7,'#e7c65a');rect(5,8,6,2,'#d65c4d');break;
+      case 'chiikawaBook': rect(2,3,12,10,cream);rect(3,4,5,8,'#fff8ec');rect(8,4,5,8,'#f4d8b5');rect(4,6,3,3,'#fff3cf');rect(9,6,3,3,'#d8a6a6');rect(5,7,1,1,dark);rect(10,7,1,1,dark);rect(6,10,5,1,wood);break;
+      case 'cashBundle': rect(2,5,12,8,'#4f6d5a');rect(3,4,10,2,'#e7c65a');rect(4,7,8,2,'#8fc874');rect(3,10,10,2,'#e7c65a');rect(5,6,2,1,'#fff3cf');rect(9,9,2,1,'#fff3cf');rect(6,12,5,1,'#d9ad78');break;
+      case 'galaxyModel': rect(2,6,12,4,dark);rect(4,4,8,8,'#2d2634');rect(5,5,6,6,'#547b9b');rect(6,7,5,2,'#d8a6a6');rect(8,5,2,6,'#e7c65a');rect(3,13,10,2,wood);rect(7,2,2,3,'#fff3cf');break;
+      case 'lizardTerrarium': rect(2,3,12,11,dark);rect(3,4,10,9,'#b8d8c0');rect(4,10,8,2,wood);rect(5,8,5,2,green);rect(7,6,3,2,'#8ca58b');rect(9,5,3,2,'#4f6d5a');rect(6,7,1,1,'#d65c4d');rect(4,13,8,1,wood);break;
+      case 'herpCertificate': rect(2,1,12,14,dark);rect(3,2,10,12,cream);rect(5,4,6,2,'#8fc874');rect(4,7,8,1,wood);rect(4,9,8,1,wood);rect(5,11,5,1,'#547b9b');rect(10,3,2,2,'#e7c65a');break;
       // 공간을 나누는 가구: 기본 방향은 가로, 회전 버튼으로 세로 배치 가능
       case 'partition': rect(1,6,14,4,dark);rect(2,7,12,2,wood);rect(3,5,1,8,light);rect(7,5,1,8,light);rect(11,5,1,8,light);break;
       case 'lowPartition': rect(1,8,14,5,dark);rect(2,9,12,3,wood);rect(4,8,2,1,light);rect(10,8,2,1,light);break;
@@ -169,6 +261,7 @@
   }
 
   function buildGrid() {
+    const actors = $('roomActors');
     roomEl.innerHTML = '';
     for (let y = 0; y < 12; y++) {
       for (let x = 0; x < 16; x++) {
@@ -177,12 +270,20 @@
         cell.dataset.x = x;
         cell.dataset.y = y;
         cell.addEventListener('click', () => tapCell(cell));
-        roomEl.append(cell);
-      }
+      roomEl.append(cell);
     }
+    if (actors) roomEl.append(actors);
+  }
   }
 
   const cellIndex = (x, y) => y * 16 + x;
+
+  function canPlaceItem(item, pos, items) {
+    const candidate = { ...item, pos };
+    const cells = itemCells(candidate);
+    if (cells.length !== furnitureSize(item.type, item.rotation || 0)[0] * furnitureSize(item.type, item.rotation || 0)[1]) return false;
+    return !items.some(other => other !== item && itemCells(other).some(idx => cells.includes(idx)));
+  }
 
   function tapCell(cell) {
     if (!canEdit) return;
@@ -190,16 +291,16 @@
     const y = +cell.dataset.y;
     const idx = cellIndex(x, y);
     const items = roomData.items || (roomData.items = []);
+    const existing = itemAtCell(items, idx);
 
     if (erase) {
-      roomData.items = items.filter(o => o.pos !== idx);
+      roomData.items = items.filter(o => o !== existing);
       selectedTile = null;
       renderRoom();
       markDirty();
       return;
     }
 
-    const existing = items.find(o => o.pos === idx);
     if (existing) {
       selectedTile = existing;
       selected = existing.type;
@@ -209,10 +310,13 @@
     }
 
     if (selectedTile) {
-      selectedTile.pos = idx;
-      selectedTile = null;
+      if (canPlaceItem(selectedTile, idx, items)) {
+        selectedTile.pos = idx;
+        selectedTile = null;
+      }
     } else {
-      items.push({ type: selected, pos: idx, rotation: 0 });
+      const next = { type: selected, pos: idx, rotation: 0 };
+      if (canPlaceItem(next, idx, items)) items.push(next);
     }
     renderRoom();
     markDirty();
@@ -225,6 +329,104 @@
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, 16, 20);
     g.drawImage(makeSprite(targetResident, 'down', 0), 0, 0);
+  }
+
+  function roomMemberIds() {
+    const ids = new Set([targetResident && targetResident.id, myResident && myResident.id]);
+    roomGuestIds.forEach(id => ids.add(id));
+    return ids;
+  }
+
+  function renderRoomActors() {
+    const root = $('roomActors');
+    if (!root || !targetResident) return;
+    root.innerHTML = '';
+    const location = `room:${targetResident.id}`;
+    const members = roomMemberIds();
+    const visible = {};
+    Object.entries(roomPlayers || {}).forEach(([id, p]) => {
+      if (!members.has(id) || !p || p.location !== location) return;
+      visible[id] = p;
+    });
+    if (myResident && canEdit && !visible[myResident.id]) {
+      visible[myResident.id] = { x: roomPosition.x, y: roomPosition.y, dir: roomDirection, moving: false, location };
+    }
+    Object.entries(visible).forEach(([id, p]) => {
+      const resident = getResidentById(id);
+      if (!resident) return;
+      const actor = document.createElement('div');
+      actor.className = 'room-actor' + (id === myResident.id ? ' me' : '');
+      const x = Math.max(0.5, Math.min(15.5, Number(p.x) || 7.5));
+      const y = Math.max(1.2, Math.min(11.5, Number(p.y) || 10.5));
+      actor.style.left = `${(x / 16) * 100}%`;
+      actor.style.top = `${(y / 12) * 100}%`;
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 20;
+      const cg = canvas.getContext('2d');
+      cg.imageSmoothingEnabled = false;
+      cg.drawImage(makeSprite(resident, p.dir || 'down', p.moving ? 1 : 0, p.season), 0, 0);
+      const name = document.createElement('span');
+      name.className = 'room-actor-name';
+      name.textContent = `${id} ${resident.name}`;
+      actor.append(canvas, name);
+      root.append(actor);
+    });
+  }
+
+  function roomBlocked(x, y) {
+    if (x < 0.55 || x > 15.45 || y < 1.2 || y > 11.45) return true;
+    const tx = Math.floor(x), ty = Math.floor(y);
+    return (roomData.items || []).some(item => {
+      if (item.type === 'door') return false;
+      return itemCells(item).includes(cellIndex(tx, ty));
+    });
+  }
+
+  function pushRoomPosition(moving = false, force = false) {
+    if (!myResident || !targetResident) return;
+    OLHFirebase.pushMyPlayer(myResident.id, {
+      x: roomPosition.x,
+      y: roomPosition.y,
+      dir: roomDirection,
+      moving,
+      season: 'winter',
+      location: `room:${targetResident.id}`,
+    }, force);
+    roomPlayers[myResident.id] = {
+      ...(roomPlayers[myResident.id] || {}),
+      x: roomPosition.x, y: roomPosition.y, dir: roomDirection, moving,
+      location: `room:${targetResident.id}`,
+    };
+    renderRoomActors();
+  }
+
+  function moveRoom(direction) {
+    if (!myResident || !targetResident || (isVisitParam && !canEdit && !roomGuestIds.has(myResident.id))) return;
+    roomDirection = direction;
+    const step = 0.34;
+    const dx = direction === 'left' ? -step : direction === 'right' ? step : 0;
+    const dy = direction === 'up' ? -step : direction === 'down' ? step : 0;
+    const nx = roomPosition.x + dx;
+    const ny = roomPosition.y + dy;
+    if (!roomBlocked(nx, ny) && !roomBlocked(nx, roomPosition.y) && !roomBlocked(roomPosition.x, ny)) {
+      roomPosition = { x: nx, y: ny };
+    }
+    pushRoomPosition(true);
+  }
+
+  function stopRoomMove() {
+    if (roomMoveTimer) clearInterval(roomMoveTimer);
+    roomMoveTimer = null;
+    roomMoveDirection = null;
+    pushRoomPosition(false, true);
+  }
+
+  function startRoomMove(direction) {
+    roomMoveDirection = direction;
+    moveRoom(direction);
+    if (roomMoveTimer) clearInterval(roomMoveTimer);
+    roomMoveTimer = setInterval(() => moveRoom(direction), 75);
   }
 
   function renderRoom() {
@@ -244,23 +446,33 @@
     $('lightBtn').textContent = roomData.lightOn ? '💡 방 불빛: 켜짐' : '🌙 방 불빛: 꺼짐';
 
     const items = Array.isArray(roomData.items) ? roomData.items : [];
-    [...roomEl.children].forEach((cell, idx) => {
+    [...roomEl.querySelectorAll('.tile')].forEach((cell, idx) => {
       cell.className = 'tile' + (Math.floor(idx / 16) === 0 ? ' wall' : '');
       cell.innerHTML = '';
-      const item = items.find(o => o.pos === idx);
+      const item = itemAtCell(items, idx);
       if (item) {
+        const [w, h] = furnitureSize(item.type, item.rotation || 0);
+        const isAnchor = Number(item.pos) === idx;
+        cell.classList.add('occupied');
+        if (canEdit && item === selectedTile) cell.classList.add('selected');
+        if (!isAnchor) return;
         const c = document.createElement('canvas');
         c.width = 16;
         c.height = 16;
         c.className = 'furn-sprite';
+        c.style.position = 'absolute';
+        c.style.left = '0';
+        c.style.top = '0';
+        c.style.width = `${w * 100}%`;
+        c.style.height = `${h * 100}%`;
+        c.style.zIndex = '2';
         drawCanvas(c.getContext('2d'), getSprite(item.type, item.rotation || 0));
         cell.append(c);
-        cell.classList.add('occupied');
-        if (canEdit && item === selectedTile) cell.classList.add('selected');
       }
     });
 
     $('objectCount').textContent = `배치된 가구 ${items.length}개`;
+    renderRoomActors();
   }
 
   function syncTools() {
@@ -410,7 +622,14 @@
   });
   $('rotateBtn').addEventListener('click', () => {
     if (!canEdit || !selectedTile) return;
-    selectedTile.rotation = ((selectedTile.rotation || 0) + 1) % 4;
+    const nextRotation = ((selectedTile.rotation || 0) + 1) % 4;
+    const oldRotation = selectedTile.rotation || 0;
+    selectedTile.rotation = nextRotation;
+    if (!canPlaceItem(selectedTile, selectedTile.pos, roomData.items || [])) {
+      selectedTile.rotation = oldRotation;
+      $('saveState').textContent = '● 이 자리에서는 그 방향으로 회전할 수 없어요';
+      return;
+    }
     renderRoom();
     markDirty();
   });
@@ -420,6 +639,26 @@
     selectedTile = null;
     renderRoom();
     markDirty();
+  });
+
+  const moveKeys = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
+  window.addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const dir = moveKeys[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    if (roomMoveDirection !== dir) startRoomMove(dir);
+  });
+  window.addEventListener('keyup', e => {
+    if (moveKeys[e.key]) stopRoomMove();
+  });
+  document.querySelectorAll('#roomDpad [data-move]').forEach(button => {
+    const begin = e => { e.preventDefault(); button.setPointerCapture?.(e.pointerId); startRoomMove(button.dataset.move); };
+    const end = e => { e.preventDefault(); stopRoomMove(); };
+    button.addEventListener('pointerdown', begin);
+    button.addEventListener('pointerup', end);
+    button.addEventListener('pointercancel', end);
+    button.addEventListener('pointerleave', end);
   });
 
   // 기존 localStorage 방/가구 데이터 가져오기 (업그레이드 사용자 배려)
@@ -510,9 +749,11 @@
     const area = $('roomToastArea');
     area.innerHTML = '';
     const acceptedGuests = reqs.filter(v => v.status === 'accepted');
+    roomGuestIds = new Set(acceptedGuests.map(v => v.guestId));
     $('roomVisitorsInfo').textContent = acceptedGuests.length
       ? `방문자 ${acceptedGuests.map(g => g.guestName).join(', ')}`
       : '';
+    renderRoomActors();
 
     reqs.filter(v => v.status === 'pending').forEach(v => {
       const card = document.createElement('div');
@@ -560,6 +801,18 @@
 
     // 실시간 위치 & 도트 반영
     OLHFirebase.startPresence(resident.id, `room:${targetResident.id}`);
+    roomPosition = { x: canEdit ? 7.5 : 8.5, y: 10.5 };
+    roomDirection = 'up';
+    unsubs.push(OLHFirebase.watchPlayers(players => {
+      roomPlayers = players || {};
+      const mine = roomPlayers[resident.id];
+      if (mine && mine.location === `room:${targetResident.id}`) {
+        roomPosition = { x: Number(mine.x) || roomPosition.x, y: Number(mine.y) || roomPosition.y };
+        roomDirection = mine.dir || roomDirection;
+      }
+      renderRoomActors();
+    }));
+    pushRoomPosition(false, true);
     unsubs.push(OLHFirebase.watchAllPixelEdits(edits => {
       setRemotePixelEdits(edits || {});
       renderOwnerAvatar();
@@ -599,7 +852,9 @@
         }
         if (!subscribed) {
           subscribed = true;
+          roomGuestIds = new Set([resident.id]);
           subscribeTargetRoom(targetResident.id);
+          pushRoomPosition(false, true);
         }
       }));
     }
