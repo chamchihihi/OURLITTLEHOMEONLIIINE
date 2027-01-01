@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 자동차 제작실</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#8fc874;color:#172217;font-family:Galmuri11,sans-serif;padding:12px}
+main{max-width:1100px;margin:auto}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 8px}
+#who{margin-left:auto;font-size:12px}
+button,input{font:inherit;font-size:12px;background:#fbfcf3;border:1px solid #607e4c;color:#172217;border-radius:3px;padding:8px 10px}
+button{cursor:pointer}button:hover:not(:disabled){background:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:#ffe9a8;border-color:#8a6a1f;font-weight:bold}
+button:focus-visible,input:focus-visible{outline:3px solid #2f5fa8;outline-offset:1px}
+canvas{image-rendering:pixelated;display:block}
+.panel{background:#f2f5e5;border:1px solid #607e4c;border-radius:4px;padding:12px;margin-bottom:10px;min-width:0}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slots button{display:grid;justify-items:center;align-content:end;gap:6px;min-height:104px;overflow:hidden}
+.slots canvas{width:96px;height:60px;max-width:100%;object-fit:contain}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:start}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.row>b{width:58px;font-size:12px}
+#pix{width:100%;margin:8px auto 0;cursor:crosshair;touch-action:none;border:1px solid #607e4c;background:repeating-conic-gradient(#e3e7d6 0 25%,#f7f8ef 0 50%) 0 0/16px 16px}
+.sw{width:30px;height:30px;padding:0}.sw.on{outline:3px solid #172217}
+input[type=color]{width:42px;height:32px;padding:2px}
+#carName{width:170px;font-size:16px;padding:6px 8px}
+.road{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:end;background:#d9d2c0;border-radius:3px;padding:10px}
+.road figure{margin:0;font-size:11px;text-align:center}.road .s{width:96px;height:60px}.road .f{width:60px;height:60px}
+#status{font-size:12px;min-height:18px;margin:8px 0 0;font-weight:bold}#status.err{color:#a3221f}
+#save{background:#e8b84a;border-color:#8a6a1f;font-weight:bold}.note{font-size:12px;line-height:1.6;margin:8px 0 0}
+@media(max-width:760px){body{padding:8px}.cols{grid-template-columns:minmax(0,1fr)}button{min-height:38px}.sw{width:38px;height:38px}#who{margin-left:0;width:100%}.slots button{padding:6px 3px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="world">← 월드로</button><h1>자동차 제작실</h1><span id="who">로그인 확인 중...</span></div>
+
+  <section class="panel"><h2>내 차고 (최대 3대)</h2><div class="slots" id="slots"></div></section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>직접 그리기</h2>
+      <div class="row" id="views"></div>
+      <canvas id="pix"></canvas>
+      <div class="row" id="tools"></div>
+      <div class="row" id="colors"></div>
+      <div class="row">
+        <button id="undo">↶ 취소</button><button id="redo">↷ 다시</button>
+        <button id="grid" class="on">격자</button><button id="blank">빈 도화지</button><button id="reset">그림 초기화</button>
+      </div>
+      <p class="note">옆모습은 오른쪽만 그리면 왼쪽은 자동으로 반전돼요. 복원 도구는 직접 찍은 도트를 원래 자동차로 되돌려요.</p>
+    </section>
+
+    <div>
+      <section class="panel">
+        <div class="road" id="road"></div>
+        <div class="row"><b><label for="carName">이름</label></b><input id="carName" maxlength="12" autocomplete="off"></div>
+        <div class="row"><button id="save">저장하기</button><button id="del">이 차 삭제</button><button id="shop">상점 가기</button></div>
+        <p id="status" role="status"></p>
+      </section>
+      <section class="panel"><h2>차 종류와 부품</h2><div id="parts"></div></section>
+    </div>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/shop.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const ERASE = '__ERASE__', CELL = 20;
+  const SLOTS = Array.from({ length: MAX_CARS_PER_RESIDENT }, (_, i) => `slot${i + 1}`);
+  const VIEWS = { side: ['옆모습', 'right'], front: ['앞모습', 'down'], back: ['뒷모습', 'up'] };
+  const TOOLS = { pencil: '연필', eraser: '지우개', restore: '복원', picker: '색 추출' };
+  const LABELS = { wheel: '바퀴', window: '창문', light: '조명', spoiler: '스포일러', pattern: '무늬', roof: '지붕' };
+  const INK = ['#000000', '#FFFFFF', ...CAR_COLORS];
+
+  let me = null, cars = {}, slot = 'slot1', loaded = false, busy = false;
+  let car = normalizeCar(DEFAULT_CARS[0]), saved = JSON.stringify(car);
+  let view = 'side', tool = 'pencil', ink = '#000000', showGrid = true, frame = 0;
+  let undo = [], redo = [], stroke = null;
+
+  let owned = {};
+  const locked = k => isShopKey(k) && !owned[k];
+  const pix = $('pix'), ctx = pix.getContext('2d');
+  const dirty = () => JSON.stringify(normalizeCar(car)) !== saved;
+  const hasPixels = () => Object.keys(car.pixels).length > 0;
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function button(text, on, fn) { const b = el('button', on ? 'on' : '', text); b.type = 'button'; b.onclick = fn; return b; }
+  function swatch(c, on, label, fn) { const b = button('', on, fn); b.className = 'sw' + (on ? ' on' : ''); b.style.background = c; b.setAttribute('aria-label', `${label} ${c}`); return b; }
+  function status(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+
+  function remember(before) {
+    undo.push(before); if (undo.length > 80) undo.shift(); redo = [];
+  }
+  function change(fn) { const before = JSON.stringify(car); fn(); if (JSON.stringify(car) !== before) remember(before); render(); }
+
+  function load(s) {
+    slot = s;
+    car = normalizeCar(cars[s] || DEFAULT_CARS[0]);
+    saved = JSON.stringify(car);
+    undo = []; redo = [];
+    status(cars[s] ? `[${car.name}] 자동차를 불러왔어요.` : '빈 자리예요. 새 자동차를 만들어 보세요.');
+    render();
+  }
+
+  // ---- 그리기 ----
+  function drawCanvas() {
+    const { w, h } = CAR_VIEWS[view];
+    if (pix.width !== w * CELL) { pix.width = w * CELL; pix.height = h * CELL; pix.style.maxWidth = w * CELL + 'px'; pix.style.aspectRatio = `${w}/${h}`; }
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, pix.width, pix.height);
+    ctx.drawImage(makeCarSprite(car, VIEWS[view][1]), 0, 0, pix.width, pix.height);
+    if (!showGrid) return;
+    ctx.fillStyle = 'rgba(55,65,45,.25)';
+    for (let x = 1; x < w; x++) ctx.fillRect(x * CELL, 0, 1, pix.height);
+    for (let y = 1; y < h; y++) ctx.fillRect(0, y * CELL, pix.width, 1);
+  }
+  function spriteData(c) {
+    const { w, h } = CAR_VIEWS[view];
+    return makeCarSprite(c, VIEWS[view][1]).getContext('2d').getImageData(0, 0, w, h).data;
+  }
+  function put(x, y) {
+    const { w, h } = CAR_VIEWS[view];
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const patch = car.pixels[view] || (car.pixels[view] = {}), i = y * w + x;
+    if (tool === 'pencil') patch[i] = ink;
+    else if (tool === 'eraser' && stroke.base[i * 4 + 3]) patch[i] = ERASE;
+    else delete patch[i];
+    if (!Object.keys(patch).length) delete car.pixels[view];
+  }
+  function cellAt(e) {
+    const r = pix.getBoundingClientRect(), { w, h } = CAR_VIEWS[view];
+    return [Math.floor((e.clientX - r.left - pix.clientLeft) / pix.clientWidth * w), Math.floor((e.clientY - r.top - pix.clientTop) / pix.clientHeight * h)];
+  }
+  // 빠르게 움직여도 선이 끊기지 않게 두 점 사이를 채움
+  function line([x0, y0], [x1, y1]) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) put(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n));
+  }
+  pix.addEventListener('pointerdown', e => {
+    if (stroke || e.button) return;
+    const at = cellAt(e);
+    if (tool === 'picker') {
+      const { w, h } = CAR_VIEWS[view];
+      if (at[0] < 0 || at[1] < 0 || at[0] >= w || at[1] >= h) return;
+      const d = spriteData(car), o = (at[1] * w + at[0]) * 4;
+      if (d[o + 3]) { ink = '#' + [d[o], d[o + 1], d[o + 2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); tool = 'pencil'; render(); }
+      return;
+    }
+    try { pix.setPointerCapture(e.pointerId); } catch {}
+    stroke = { id: e.pointerId, before: JSON.stringify(car), last: at, base: spriteData({ ...car, pixels: {} }) };
+    line(at, at); drawCanvas();
+  });
+  pix.addEventListener('pointermove', e => {
+    if (!stroke || e.pointerId !== stroke.id) return;
+    const at = cellAt(e); line(stroke.last, at); stroke.last = at; drawCanvas();
+  });
+  const endStroke = e => {
+    if (!stroke || e.pointerId !== stroke.id) return;
+    const before = stroke.before; stroke = null;
+    if (JSON.stringify(car) !== before) remember(before);
+    render();
+  };
+  pix.addEventListener('pointerup', endStroke);
+  pix.addEventListener('pointercancel', endStroke);
+
+  // ---- 화면 ----
+  function drawRoad() {
+    $('road').replaceChildren(...[['right', '오른쪽', 's'], ['left', '왼쪽', 's'], ['down', '앞', 'f'], ['up', '뒤', 'f']].map(([d, t, c]) => {
+      const f = el('figure'), s = makeCarSprite(car, d, frame); s.className = c; f.append(s, t); return f;
+    }));
+  }
+  function renderSlots() {
+    $('slots').replaceChildren(...SLOTS.map((s, i) => {
+      const own = cars[s], shown = s === slot ? car : own && normalizeCar(own);
+      const b = button('', s === slot, () => {
+        if (busy || s === slot) return;
+        if (dirty() && !confirm('저장하지 않은 수정이 사라져요. 다른 자리로 옮길까요?')) return;
+        load(s);
+      });
+      if (shown) b.append(makeCarSprite(shown));
+      b.append(own ? `${i + 1}. ${normalizeCar(own).name}` : s === slot ? `${i + 1}. 새 자동차` : '+ 빈 자리');
+      return b;
+    }));
+  }
+  function row(label, items) { const r = el('div', 'row'); r.append(el('b', '', label), ...items); return r; }
+  function pickBody(d) {
+    if (d.body === car.body) return;
+    if (hasPixels() && !confirm('차 종류를 바꾸면 직접 그린 도트가 지워져요. 바꿀까요?')) return;
+    change(() => {
+      if (car.name === CAR_BODIES[car.body].name) car.name = CAR_BODIES[d.body].name;
+      car.body = d.body; car.pixels = {};
+    });
+  }
+  function renderParts() {
+    $('parts').replaceChildren(
+      row('종류', DEFAULT_CARS.map(d => button(CAR_BODIES[d.body].name, car.body === d.body, () => pickBody(d)))),
+      ...[['color', '차체 색'], ['accent', '장식 색']].map(([k, t]) => {
+        const c = el('input'); c.type = 'color'; c.value = car[k]; c.setAttribute('aria-label', `${t} 직접 고르기`);
+        c.onchange = () => change(() => { car[k] = c.value.toUpperCase(); });
+        return row(t, [...CAR_COLORS.map(v => swatch(v, car[k] === v, t, () => change(() => { car[k] = v; }))), c]);
+      }),
+      ...Object.entries(CAR_PARTS).map(([k, opts]) => row(LABELS[k], Object.entries(opts).map(([id, o]) =>
+        button(locked(id) ? o.name + ' · ' + shopPrice(id) + '코인' : o.name, car[k] === id, () => { change(() => { car[k] = id; }); if (locked(id)) status('미리보기예요. 상점에서 사면 저장할 수 있어요.'); })))));
+  }
+  function renderTools() {
+    $('views').replaceChildren(...Object.entries(VIEWS).map(([k, [t]]) => button(t, view === k, () => { view = k; render(); })));
+    $('tools').replaceChildren(...Object.entries(TOOLS).map(([k, t]) => button(t, tool === k, () => { tool = k; render(); })));
+    const c = el('input'); c.type = 'color'; c.value = ink; c.setAttribute('aria-label', '그리기 색 직접 고르기');
+    c.onchange = () => { ink = c.value.toUpperCase(); tool = 'pencil'; render(); };
+    $('colors').replaceChildren(...INK.map(v => swatch(v, ink === v, '그리기 색', () => { ink = v; if (tool !== 'pencil') tool = 'pencil'; render(); })), c);
+  }
+  function buttons() {
+    $('undo').disabled = !undo.length; $('redo').disabled = !redo.length;
+    $('reset').disabled = !car.pixels[view];
+    $('save').disabled = !me || !loaded || busy; $('del').disabled = !me || !cars[slot] || busy;
+    $('save').textContent = busy ? '처리 중...' : me ? '저장하기' : '로그인하면 저장할 수 있어요';
+  }
+  function render() {
+    if (document.activeElement !== $('carName')) $('carName').value = car.name;
+    renderSlots(); renderTools(); renderParts(); drawCanvas(); drawRoad(); buttons();
+  }
+
+  $('carName').oninput = e => { car.name = e.target.value; };
+  $('carName').onblur = () => { car.name = normalizeCar(car).name; $('carName').value = car.name; };
+  $('grid').onclick = () => { showGrid = !showGrid; $('grid').classList.toggle('on', showGrid); drawCanvas(); };
+  function step(from, to) { if (!from.length) return; to.push(JSON.stringify(car)); const name = car.name; car = JSON.parse(from.pop()); if (!Object.values(CAR_BODIES).some(b => b.name === name)) car.name = name; render(); }
+  $('undo').onclick = () => step(undo, redo);
+  $('redo').onclick = () => step(redo, undo);
+  $('reset').onclick = () => change(() => { delete car.pixels[view]; });
+  $('blank').onclick = () => change(() => {
+    const base = spriteData({ ...car, pixels: {} }), patch = {};
+    for (let i = 0; i < base.length / 4; i++) if (base[i * 4 + 3]) patch[i] = ERASE;
+    car.pixels[view] = patch;
+  });
+
+  async function run(job, done) {
+    busy = true; buttons();
+    try { await job(); busy = false; done(); }
+    catch (err) {
+      busy = false; buttons();
+      status(/permission/i.test(`${err && err.code} ${err && err.message}`) ? '저장 권한이 없어요. 관리자가 새 Firebase 보안 규칙을 게시해야 해요.' : '처리하지 못했어요: ' + err.message, true);
+    }
+  }
+  $('save').onclick = () => {
+    if (!me || !loaded || busy) return;
+    if (Object.keys(CAR_PARTS).some(k => locked(car[k]))) { status('아직 사지 않은 아이템이 있어요. 상점에서 산 뒤 저장해 주세요.', true); return; }
+    const target = slot, data = normalizeCar(car);
+    run(() => OLHFirebase.saveCar(me.id, target, data), () => {
+      cars[target] = data; saved = JSON.stringify(data); render(); status(`[${data.name}] 자동차를 저장했어요!`);
+    });
+  };
+  $('del').onclick = () => {
+    if (!me || !cars[slot] || busy) return;
+    const target = slot;
+    if (!confirm(`'${normalizeCar(cars[target]).name}' 자동차를 삭제할까요? 되돌릴 수 없어요.`)) return;
+    run(() => OLHFirebase.deleteCar(me.id, target), () => { delete cars[target]; load(target); status('자동차를 삭제했어요.'); });
+  };
+  $('shop').onclick = () => { location.href = 'shop.html'; };
+  $('world').onclick = () => { location.href = 'game.html'; };
+  addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
+
+  function practice(text) { me = null; $('who').textContent = text; buttons(); }
+
+  render();
+  setInterval(() => { frame ^= 1; if (!stroke) drawRoad(); }, 300);
+
+  try {
+    OLHFirebase.watchAuthState(state => {
+      if (!state.authenticated || !state.resident) { practice('연습 모드 · 로그인하면 저장할 수 있어요'); return; }
+      if (me) return;
+      me = state.resident;
+      $('who').textContent = `${me.id}번 ${me.name}의 차고`;
+      buttons();
+      OLHShop.watchOwned(me.id, o => { owned = o; renderParts(); });
+      OLHFirebase.watchCars(me.id, data => {
+        cars = data || {};
+        const first = !loaded; loaded = true;
+        // 그리고 있던 자동차는 건드리지 않고, 수정 중이 아닐 때만 저장본을 불러옴
+        if (busy || stroke) return;
+        if (!dirty() && (first || JSON.stringify(normalizeCar(cars[slot] || DEFAULT_CARS[0])) !== saved)) load(slot);
+        else { renderSlots(); buttons(); }
+      }, () => status('차고를 불러오지 못했어요. 관리자가 새 Firebase 보안 규칙을 게시해야 해요.', true));
+    });
+  } catch (err) {
+    practice('연습 모드 · 온라인에 연결하지 못했어요');
+  }
+})();
+</script>
+</body>
+</html>

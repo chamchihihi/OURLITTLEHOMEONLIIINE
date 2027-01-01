@@ -84,7 +84,7 @@ select,button{font:inherit;border:1px solid #cbd2bd;border-radius:8px;padding:9p
         <button id="jsonBtn">수정 데이터 내보내기</button>
       </div>
       <div id="status" class="status" aria-live="polite">인증 확인 중...</div>
-      <div class="footer">일반 입주민은 본인 캐릭터를 편집할 수 있으며, 관리자(10번 시율)는 23명 전체 캐릭터를 편집할 수 있어요. 저장 버튼을 누르면 Firebase에 반영되어 접속 중인 모든 친구 화면에 바로 적용돼요.</div>
+      <div class="footer">일반 입주민은 본인 캐릭터를 편집할 수 있으며, 관리자(10번 시율)는 24명 전체 캐릭터를 편집할 수 있어요. 저장 버튼을 누르면 Firebase에 반영되어 접속 중인 모든 친구 화면에 바로 적용돼요.</div>
     </section>
   </div>
 </main>
@@ -372,7 +372,7 @@ select,button{font:inherit;border:1px solid #cbd2bd;border-radius:8px;padding:9p
       });
       $('resident').value = myResident.id;
       $('editorSub').textContent = isAdmin
-        ? '관리자(10번 시율) 권한으로 23명 전체 캐릭터 도트를 수정할 수 있어요.'
+        ? '관리자(10번 시율) 권한으로 24명 전체 캐릭터 도트를 수정할 수 있어요.'
         : `${myResident.id}번 ${myResident.name}님의 캐릭터 도트를 수정하는 편집실`;
 
       OLHFirebase.watchAllPixelEdits(remoteEdits => {

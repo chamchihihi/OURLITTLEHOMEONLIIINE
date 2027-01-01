@@ -25,7 +25,7 @@
         <canvas id="loginPreview" width="16" height="20" aria-label="선택한 주민 캐릭터 미리보기"></canvas>
         <div class="login-preview-meta">
           <b id="previewName">주민을 선택해 주세요</b>
-          <small id="previewDesc">02~19, 21~25번 (총 23명)</small>
+          <small id="previewDesc">02~19, 21~25, 27번 (총 24명)</small>
         </div>
       </div>
 
@@ -75,7 +75,7 @@
       const previewCtx = previewCanvas.getContext('2d');
       previewCtx.imageSmoothingEnabled = false;
 
-      // 23명 입주민 목록 채우기 (01번, 20번 제외 / 09번 건영 포함)
+      // 24명 입주민 목록 채우기 (01번, 20번 제외 / 09번 건영 포함)
       RESIDENTS.forEach(r => {
         const b = getResidentBuilding(r.id);
         const opt = document.createElement('option');
@@ -94,13 +94,13 @@
         previewCtx.clearRect(0, 0, 16, 20);
         if (!r) {
           $('previewName').textContent = '주민을 선택해 주세요';
-          $('previewDesc').textContent = '02~19, 21~25번 (총 23명)';
+          $('previewDesc').textContent = '02~19, 21~25, 27번 (총 24명)';
           return;
         }
         const b = getResidentBuilding(r.id);
         previewCtx.drawImage(makeSprite(r, 'down', 0), 0, 0);
         $('previewName').textContent = `${r.id}번 ${r.name}${r.isAdmin ? ' · 관리자' : ''}`;
-        $('previewDesc').textContent = `${b ? b.name : ''} · ${r.bio || '우리 작은 집 입주민'}`;
+        $('previewDesc').textContent = b ? b.name : '';
       }
 
       selectEl.addEventListener('change', () => {
@@ -135,7 +135,7 @@
           } else {
             $('sessionBanner').hidden = true;
             if (state.invalidAccount) {
-              showError('등록된 23명의 입주민 계정이 아니어서 로그아웃되었어요.');
+              showError('등록된 24명의 입주민 계정이 아니어서 로그아웃되었어요.');
             }
           }
         });
@@ -160,7 +160,7 @@
         const rawId = selectEl.value || numInput.value;
         const normId = normalizeResidentId(rawId);
         if (!normId) {
-          showError('유효한 주민 번호(02~19, 21~25)를 선택하거나 입력해 주세요.');
+          showError('유효한 주민 번호(02~19, 21~25, 27)를 선택하거나 입력해 주세요.');
           numInput.focus();
           return;
         }

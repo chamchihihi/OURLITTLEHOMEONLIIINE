@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 광장 꾸미기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#8fc874;color:#172217;font-family:Galmuri11,sans-serif;padding:12px}
+main{max-width:1060px;margin:auto}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}h1{font-size:18px;margin:0}h2{font-size:13px;margin:12px 0 6px}
+#who{margin-left:auto;font-size:12px}
+button{font:inherit;font-size:12px;background:#fbfcf3;border:1px solid #607e4c;color:#172217;border-radius:3px;padding:8px 10px;cursor:pointer}
+button:hover:not(:disabled){background:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:#ffe9a8;border-color:#8a6a1f;font-weight:bold}
+button:focus-visible,canvas:focus-visible{outline:3px solid #2f5fa8;outline-offset:1px}
+canvas{image-rendering:pixelated;display:block}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:start}
+.panel{background:#f2f5e5;border:1px solid #607e4c;border-radius:4px;padding:12px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+#map{width:100%;max-width:576px;margin:8px auto 0;border:1px solid #607e4c;cursor:pointer}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.items button{display:grid;justify-items:center;align-content:end;gap:5px;min-height:92px;padding:6px 3px}
+.items canvas{width:60px;height:60px;object-fit:contain}
+#save{background:#e8b84a;border-color:#8a6a1f;font-weight:bold}
+#status{font-size:12px;font-weight:bold;min-height:18px;margin:8px 0 0}#status.err{color:#a3221f}
+@media(max-width:760px){body{padding:8px}.cols{grid-template-columns:minmax(0,1fr)}button{min-height:38px}#who{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="world">← 월드로</button><h1>광장 꾸미기</h1><span id="who">로그인 확인 중...</span></div>
+  <section class="panel" id="locked" hidden>광장은 관리자(10번 시율)만 꾸밀 수 있어요. 꾸민 모습은 월드에서 볼 수 있어요.</section>
+  <div class="cols" id="editor">
+    <section class="panel">
+      <div class="row" id="zones" style="margin-top:0"></div>
+      <canvas id="map" tabindex="0" aria-label="광장 지도"></canvas>
+      <div class="row"><button id="undo">↶ 취소</button><button id="remove">선택한 장식 빼기</button><button id="clear">모두 빼기</button><button id="night">밤으로 보기</button></div>
+      <div class="row"><button id="save">저장하기</button><span id="count" style="font-size:12px"></span></div>
+      <p id="status" role="status"></p>
+    </section>
+    <section class="panel">
+      <b style="font-size:13px">월드 계절 효과</b><div class="row" id="seasons"></div>
+      <div id="items"></div>
+    </section>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/villa.js"></script>
+<script src="js/plaza.js"></script>
+<script src="js/firebase-service.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let me = null, loaded = false, busy = false, night = false, zone = 'fountain';
+  let plaza = normalizePlaza({}), saved = JSON.stringify(plaza), undo = [];
+  let tool = '', selected = -1, ghost = null, drag = null;
+
+  const map = $('map'), g = map.getContext('2d');
+  const ground = document.createElement('canvas'); ground.width = 768; ground.height = 448; drawVillaGround(ground.getContext('2d'));
+  const dirty = () => JSON.stringify(plaza) !== saved;
+  const snap = v => Math.round(v / PLAZA_GRID) * PLAZA_GRID;
+  function status(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+  function remember() { undo.push(JSON.stringify(plaza)); if (undo.length > 60) undo.shift(); }
+  function button(text, on, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = on ? 'on' : ''; b.append(text); b.setAttribute('aria-pressed', !!on); b.onclick = fn; return b; }
+
+  function draw(now) {
+    const z = PLAZA_ZONES[zone], time = now / 1000, opt = { night, time };
+    if (map.width !== z.w || map.height !== z.h) { map.width = z.w; map.height = z.h; }
+    g.imageSmoothingEnabled = false;
+    g.save(); g.translate(-z.x, -z.y); g.drawImage(ground, 0, 0);
+    plaza.items.filter(it => PLAZA_ITEMS[it.type].flat).forEach(it => drawPlazaItem(g, it, opt));
+    [...VILLA_PROPS.map(p => ({ y: villaPropFootY(p), f: () => drawVillaProp(g, p, opt) })),
+     ...plaza.items.filter(it => !PLAZA_ITEMS[it.type].flat).map(it => ({ y: plazaFootY(it), f: () => drawPlazaItem(g, it, opt) }))]
+      .sort((a, b) => a.y - b.y).forEach(o => o.f());
+    if (night) { drawVillaLighting(g, () => false, 'rgba(18, 28, 62, 0.46)', 1); drawPlazaGlow(g, plaza.items, 1); }
+    if (plaza.items[selected]) { const r = plazaRect(plaza.items[selected], 'box'); g.strokeStyle = '#FFE14D'; g.lineWidth = 1; g.strokeRect(r[0] - 1.5, r[1] - 1.5, r[2] + 3, r[3] + 3); }
+    if (ghost && tool) {
+      const bad = plazaPlaceError(ghost, plaza.items), f = plazaRect(ghost);
+      g.globalAlpha = .65; drawPlazaItem(g, ghost, opt); g.globalAlpha = 1;
+      g.fillStyle = bad ? 'rgba(229,72,77,.45)' : 'rgba(90,220,110,.4)'; g.fillRect(...f);
+    }
+    g.restore();
+    drawPlazaSeason(g, plaza.season, time, z.w, z.h, 0, 0, night);
+    requestAnimationFrame(draw);
+  }
+
+  function icon(type) {
+    const b = PLAZA_ITEMS[type].box, s = Math.max(b[2], b[3], 30) + 4, c = document.createElement('canvas'); c.width = c.height = s;
+    const q = c.getContext('2d'); q.translate(Math.round(s / 2 - b[0] - b[2] / 2), Math.round(s - 2 - b[1] - b[3])); drawPlazaItem(q, { type, x: 0, y: 0 }); return c;
+  }
+  const icons = Object.fromEntries(Object.keys(PLAZA_ITEMS).map(k => [k, icon(k)]));
+
+  function render() {
+    $('zones').replaceChildren(...Object.entries(PLAZA_ZONES).map(([k, z]) => button(z.name, zone === k, () => { zone = k; selected = -1; ghost = null; render(); })));
+    $('seasons').replaceChildren(...Object.entries(PLAZA_SEASONS).map(([k, t]) => button(t, plaza.season === k, () => {
+      if (plaza.season === k) return; remember(); plaza.season = k; if (k === 'summer' && !night) status('반딧불은 밤에만 보여요.'); render(); })));
+    const groups = [...new Set(Object.values(PLAZA_ITEMS).map(d => d.group))];
+    $('items').replaceChildren(...groups.flatMap(t => {
+      const h = document.createElement('h2'), box = document.createElement('div'); h.textContent = t; box.className = 'items';
+      Object.entries(PLAZA_ITEMS).filter(([, d]) => d.group === t).forEach(([k, d]) => {
+        const b = button('', tool === k, () => { tool = tool === k ? '' : k; selected = -1; ghost = null; status(tool ? `${d.name}: 지도에서 놓을 곳을 누르세요.` : ''); render(); });
+        b.append(icons[k], d.name); box.append(b);
+      });
+      return [h, box];
+    }));
+    buttons();
+  }
+  function buttons() {
+    $('undo').disabled = !undo.length; $('remove').disabled = !plaza.items[selected]; $('clear').disabled = !plaza.items.length;
+    $('count').textContent = `장식 ${plaza.items.length}/${PLAZA_MAX}개`;
+    $('night').textContent = night ? '낮으로 보기' : '밤으로 보기';
+    $('save').disabled = !me || !loaded || busy;
+    $('save').textContent = busy ? '저장하는 중...' : me ? '저장하기' : '관리자로 로그인하면 저장할 수 있어요';
+  }
+
+  function at(e) {
+    const r = map.getBoundingClientRect(), z = PLAZA_ZONES[zone];
+    return [z.x + (e.clientX - r.left - map.clientLeft) / map.clientWidth * z.w, z.y + (e.clientY - r.top - map.clientTop) / map.clientHeight * z.h];
+  }
+  function hit(x, y) {
+    let best = -1;
+    plaza.items.forEach((it, i) => {
+      const b = plazaRect(it, 'box');
+      if (x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3] && (best < 0 || plazaFootY(it) >= plazaFootY(plaza.items[best]))) best = i;
+    });
+    return best;
+  }
+  map.addEventListener('pointerdown', e => {
+    if (e.button || drag) return;
+    const [x, y] = at(e);
+    if (tool) {
+      const it = { type: tool, x: snap(x), y: snap(y) };
+      const bad = plaza.items.length >= PLAZA_MAX ? `장식은 ${PLAZA_MAX}개까지 놓을 수 있어요.` : plazaPlaceError(it, plaza.items);
+      if (bad) { status(bad, true); return; }
+      remember(); plaza.items.push(it); status(`${PLAZA_ITEMS[tool].name} 놓기 완료! 계속 놓거나, 같은 버튼을 다시 눌러 끝내세요.`); buttons(); return;
+    }
+    selected = hit(x, y);
+    if (selected >= 0) {
+      const it = plaza.items[selected]; drag = { id: e.pointerId, dx: it.x - x, dy: it.y - y, before: JSON.stringify(plaza) };
+      try { map.setPointerCapture(e.pointerId); } catch {}
+      status(`${PLAZA_ITEMS[it.type].name} 선택됨. 끌어서 옮길 수 있어요.`);
+    }
+    buttons();
+  });
+  // 장식을 끄는 동안에만 화면 스크롤을 막음
+  map.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
+  map.addEventListener('pointermove', e => {
+    const [x, y] = at(e);
+    if (drag && drag.id === e.pointerId) {
+      const it = plaza.items[selected], next = { type: it.type, x: snap(x + drag.dx), y: snap(y + drag.dy) };
+      if (!plazaPlaceError(next, plaza.items.filter((_, i) => i !== selected))) plaza.items[selected] = next;
+      return;
+    }
+    ghost = tool && e.pointerType === 'mouse' ? { type: tool, x: snap(x), y: snap(y) } : null;
+  });
+  const drop = e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (JSON.stringify(plaza) !== drag.before) undo.push(drag.before);
+    drag = null; buttons();
+  };
+  map.addEventListener('pointerup', drop); map.addEventListener('pointercancel', drop);
+  map.addEventListener('pointerleave', () => { ghost = null; });
+
+  function removeSelected() { if (!plaza.items[selected]) return; remember(); plaza.items.splice(selected, 1); selected = -1; status('장식을 뺐어요.'); buttons(); }
+  $('remove').onclick = removeSelected;
+  map.addEventListener('keydown', e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected(); } });
+  $('undo').onclick = () => { if (!undo.length) return; plaza = JSON.parse(undo.pop()); selected = -1; render(); };
+  $('clear').onclick = () => { if (!confirm('놓은 장식을 모두 뺄까요? 저장하기 전에는 취소로 되돌릴 수 있어요.')) return; remember(); plaza.items = []; selected = -1; buttons(); };
+  $('night').onclick = () => { night = !night; buttons(); };
+  $('world').onclick = () => { location.href = 'game.html'; };
+  addEventListener('beforeunload', e => { if (me && dirty()) e.preventDefault(); });
+
+  $('save').onclick = async () => {
+    if (!me || !loaded || busy) return;
+    const data = JSON.stringify(plaza);
+    busy = true; buttons();
+    try { await OLHFirebase.savePlaza(JSON.parse(data)); saved = data; status('저장했어요! 월드에 바로 나타나요.'); }
+    catch (err) {
+      status(/permission/i.test(`${err && err.code} ${err && err.message}`) ? '저장 권한이 없어요. 새 Firebase 보안 규칙을 게시해야 해요.' : '저장하지 못했어요: ' + err.message, true);
+    }
+    busy = false; buttons();
+  };
+
+  render(); requestAnimationFrame(draw);
+  const practice = text => { me = null; $('who').textContent = text; buttons(); };
+  try {
+    OLHFirebase.watchAuthState(state => {
+      if (!state.authenticated || !state.resident) { practice('연습 모드 · 저장되지 않아요'); return; }
+      if (!state.isAdmin) { $('editor').hidden = true; $('locked').hidden = false; $('who').textContent = `${state.resident.id}번 ${state.resident.name}`; return; }
+      if (me) return;
+      me = state.resident; $('who').textContent = `${me.id}번 ${me.name} · 관리자`; buttons();
+      OLHFirebase.watchPlaza(data => {
+        const keep = busy || drag || dirty(); loaded = true;
+        if (!keep) { plaza = normalizePlaza(data); saved = JSON.stringify(plaza); undo = []; selected = -1; }
+        render();
+      }, () => status('광장 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.', true));
+    });
+  } catch (err) { practice('연습 모드 · 온라인에 연결하지 못했어요'); }
+})();
+</script>
+</body>
+</html>

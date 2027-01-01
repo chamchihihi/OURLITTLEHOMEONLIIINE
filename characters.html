@@ -25,7 +25,7 @@ button:hover{background:#fff}
   <button onclick="location.href='game.html'">← 월드로</button>
   <button id="t">동복 ↔ 하복</button>
   <button onclick="location.href='editor.html'">도트 편집실 열기</button>
-  <span class="meta" id="syncNote">총 23명 (02~19, 21~25번)</span>
+  <span class="meta" id="syncNote">총 24명 (02~19, 21~25, 27번)</span>
 </div>
 <div id="sheet"></div>
 
@@ -70,7 +70,7 @@ try {
     if (state.authenticated) {
       OLHFirebase.watchAllPixelEdits(edits => {
         setRemotePixelEdits(edits || {});
-        document.getElementById('syncNote').textContent = '총 23명 · Firebase 도트 동기화 적용됨';
+        document.getElementById('syncNote').textContent = '총 24명 · Firebase 도트 동기화 적용됨';
         draw();
       });
     }

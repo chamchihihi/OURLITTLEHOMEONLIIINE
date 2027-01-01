@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 상점</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#8fc874;color:#172217;font-family:Galmuri11,sans-serif;padding:12px}
+main{max-width:1000px;margin:auto}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 10px}
+#who{margin-left:auto;font-size:12px}
+button,input,select{font:inherit;font-size:12px;background:#fbfcf3;border:1px solid #607e4c;color:#172217;border-radius:3px;padding:8px 10px}
+button{cursor:pointer}button:hover:not(:disabled){background:#fff}button:disabled{opacity:.5;cursor:not-allowed}
+button.main{background:#e8b84a;border-color:#8a6a1f;font-weight:bold}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2f5fa8;outline-offset:1px}
+canvas{image-rendering:pixelated;display:block}
+.cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;align-items:start}
+.panel{background:#f2f5e5;border:1px solid #607e4c;border-radius:4px;padding:12px;margin-bottom:10px;min-width:0}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.item{background:#fbfcf3;border:1px solid #b5c39f;border-radius:3px;padding:8px;display:grid;justify-items:center;gap:6px;font-size:12px;text-align:center}
+.item canvas{width:112px;height:70px;object-fit:contain}.item small{color:#4b5d3e}.item button{width:100%}
+#balance{font-size:24px;font-weight:bold}
+ul{margin:10px 0 0;padding-left:18px;font-size:12px;line-height:1.8}
+form label{display:block;font-size:12px;margin-top:8px}form input,form select{width:100%;font-size:16px;margin-top:4px}form button{width:100%;margin-top:10px}
+#status{font-size:12px;font-weight:bold;min-height:18px;margin:0 0 8px}#status.err{color:#8c1512}
+@media(max-width:760px){body{padding:8px}.cols{grid-template-columns:minmax(0,1fr)}.side{order:-1}button{min-height:38px}#who{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="world">← 월드로</button><h1>상점</h1><span id="who">로그인 확인 중...</span></div>
+  <p id="status" role="status"></p>
+  <div class="cols">
+    <div id="goods"></div>
+    <div class="side">
+      <section class="panel">
+        <h2>내 코인</h2><div id="balance">-</div>
+        <ul><li id="pickInfo"></li><li id="gameInfo"></li></ul>
+        <button id="arcade" class="main" style="width:100%;margin-top:10px">코인 게임 하러 가기</button>
+      </section>
+      <section class="panel">
+        <h2>친구에게 입금하기</h2>
+        <form id="sendForm">
+          <label>받을 친구<select id="to"></select></label>
+          <label>금액<input id="amount" type="number" inputmode="numeric" min="1" max="10000" step="1" required></label>
+          <label>한마디 (안 써도 돼요)<input id="memo" maxlength="30" autocomplete="off"></label>
+          <button class="main" id="sendBtn">입금하기</button>
+        </form>
+      </section>
+      <section class="panel" id="adminPanel" hidden>
+        <h2>관리자 선물</h2>
+        <form id="giveForm">
+          <label>받을 사람<select id="giveTo"></select></label>
+          <label>금액<input id="giveAmount" type="number" inputmode="numeric" min="1" max="10000" step="1" required></label>
+          <label>한마디 (안 써도 돼요)<input id="giveMemo" maxlength="30" autocomplete="off"></label>
+          <button class="main" id="giveBtn">선물 주기</button>
+        </form>
+        <p style="font-size:12px;margin:8px 0 0">내 코인은 줄지 않아요.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/villa.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/shop.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const PART = { curtain: '커튼', plant: '화분', rail: '난간', lights: '전구', charm: '장식', wheel: '바퀴', window: '창문', light: '조명', spoiler: '스포일러', pattern: '무늬', roof: '지붕' };
+  let me = null, wallet = null, owned = null, busy = false;
+  const status = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+  function windowIcon(part, key) {
+    const c = el('canvas'); c.width = 56; c.height = 35; const g = c.getContext('2d'), u = villaUnitRect(0);
+    g.fillStyle = VILLA_THEME.A.wall; g.fillRect(0, 0, 56, 35); g.translate(8 - u.x, 8 - u.y);
+    drawVillaWindow(g, 0, 0, { ...BUILDINGS[0], residents: [''] }, 0, { lit: part === 'lights', night: part === 'lights', decor: { plant: 'none', [part]: key } });
+    return c;
+  }
+  const GOODS = [
+    { title: '창문 꾸미기', link: 'window.html', go: '창문에 달러 가기', items: Object.entries(VILLA_DECOR).flatMap(([part, o]) => Object.entries(o).filter(([k]) => isShopKey(k)).map(([key, name]) => ({ key, name, part, icon: () => windowIcon(part, key) }))) },
+    { title: '자동차 꾸미기', link: 'garage.html', go: '자동차에 달러 가기', items: Object.entries(CAR_PARTS).flatMap(([part, o]) => Object.entries(o).filter(([k]) => isShopKey(k)).map(([key, d]) => ({ key, name: d.name, part, icon: () => makeCarSprite({ ...DEFAULT_CARS[1], [part]: key }, 'right') }))) },
+  ];
+
+  function render() {
+    const ready = me && wallet && owned && !busy, bal = (wallet && wallet.balance) || 0;
+    $('goods').replaceChildren(...GOODS.map(s => {
+      const p = el('section', 'panel'), head = el('div', 'bar'), go = el('button', '', s.go), box = el('div', 'items');
+      go.style.marginLeft = 'auto'; go.onclick = () => { location.href = s.link; };
+      const h = el('h2', '', s.title); h.style.margin = '0'; head.append(h, go);
+      box.append(...[...s.items].sort((a, b) => shopPrice(a.key) - shopPrice(b.key)).map(it => {
+        const d = el('div', 'item'), have = owned && owned[it.key], price = shopPrice(it.key), b = el('button', have ? '' : 'main', have ? '가지고 있어요' : `${price}코인`);
+        b.disabled = !ready || have || bal < price; if (me && wallet && !have && bal < price) b.textContent = `${price}코인 · 부족`;
+        b.setAttribute('aria-label', `${it.name} ${b.textContent}`);
+        b.onclick = () => purchase(it, price);
+        d.append(it.icon(), el('b', '', it.name), el('small', '', PART[it.part]), b); return d;
+      }));
+      p.append(head, box); return p;
+    }));
+    $('balance').textContent = wallet ? `${bal}코인` : '-';
+    const picked = [...OLHShop.gotToday(wallet)].filter(v => v === '1').length;
+    $('pickInfo').textContent = `오늘 월드에서 주운 코인: ${picked}/${COIN_RULES.pickMax}개 (1개에 ${COIN_RULES.pick}코인)`;
+    $('gameInfo').textContent = `오늘 게임으로 더 받을 수 있는 코인: ${OLHShop.gameLeft(wallet)}`;
+    $('sendBtn').disabled = !ready; $('giveBtn').disabled = !ready;
+  }
+
+  async function run(job, done) {
+    busy = true; render();
+    try { await job(); status(done); return true; } catch (err) { status(OLHShop.errorText(err), true); return false; } finally { busy = false; render(); }
+  }
+  function purchase(it, price) {
+    if (busy || !confirm(`[${it.name}] 아이템을 ${price}코인에 살까요?`)) return;
+    run(() => OLHShop.buy(me.id, it.key), `${it.name} 구매 완료! 꾸미기 페이지에서 쓸 수 있어요.`);
+  }
+  const nameOf = id => { const r = getResidentById(id); return `${r.id}번 ${r.name}`; };
+  $('sendForm').onsubmit = async e => {
+    e.preventDefault(); if (!me || busy) return;
+    const to = $('to').value, n = Number($('amount').value);
+    if (!to) { status('받을 친구를 골라 주세요.', true); return; }
+    if (!confirm(`${nameOf(to)}님에게 ${n}코인을 보낼까요? 보낸 뒤에는 취소할 수 없어요.`)) return;
+    if (await run(() => OLHShop.send(me.id, to, n, $('memo').value), `${nameOf(to)}님에게 ${n}코인을 보냈어요.`)) { $('amount').value = ''; $('memo').value = ''; }
+  };
+  $('giveForm').onsubmit = async e => {
+    e.preventDefault(); if (!me || busy) return;
+    const to = $('giveTo').value, n = Number($('giveAmount').value), label = to === 'all' ? '모두' : nameOf(to) + '님';
+    if (!confirm(`${label}에게 ${n}코인을 선물할까요?`)) return;
+    if (await run(() => OLHShop.adminGive(to === 'all' ? RESIDENTS.map(r => r.id) : [to], n, $('giveMemo').value), `${label}에게 ${n}코인을 선물했어요.`)) { $('giveAmount').value = ''; $('giveMemo').value = ''; }
+  };
+  const fill = (sel, first, list) => sel.replaceChildren(new Option(...first), ...list.map(r => new Option(`${r.id}번 ${r.name}`, r.id)));
+  $('world').onclick = () => { location.href = 'game.html'; };
+  $('arcade').onclick = () => { location.href = 'arcade.html'; };
+
+  fill($('to'), ['친구 고르기', ''], RESIDENTS); render();
+  const look = text => { me = null; $('who').textContent = text; render(); };
+  try {
+    OLHFirebase.watchAuthState(state => {
+      if (!state.authenticated || !state.resident) { look('구경 모드 · 로그인하면 살 수 있어요'); return; }
+      if (me) return;
+      me = state.resident; $('who').textContent = `${me.id}번 ${me.name}`;
+      fill($('to'), ['친구 고르기', ''], RESIDENTS.filter(r => r.id !== me.id));
+      $('adminPanel').hidden = !state.isAdmin; fill($('giveTo'), ['모두에게', 'all'], RESIDENTS);
+      const fail = () => status('코인 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.', true);
+      OLHShop.watchWallet(me.id, w => { wallet = w; render(); }, fail);
+      OLHShop.watchOwned(me.id, o => { owned = o; render(); }, fail);
+      OLHShop.autoClaim(me.id);
+    });
+  } catch (err) { look('구경 모드 · 온라인에 연결하지 못했어요'); }
+})();
+</script>
+</body>
+</html>

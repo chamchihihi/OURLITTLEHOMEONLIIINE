@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 코인 받기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#8fc874;color:#172217;font-family:Galmuri11,sans-serif;padding:10px}
+main{max-width:480px;margin:auto}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}h1{font-size:18px;margin:0}#who{margin-left:auto;font-size:12px}
+button{font:inherit;font-size:13px;background:#fbfcf3;border:1px solid #607e4c;color:#172217;border-radius:3px;padding:9px 12px;cursor:pointer;min-height:40px}
+button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible{outline:3px solid #2f5fa8;outline-offset:1px}
+#start{background:#e8b84a;border-color:#8a6a1f;font-weight:bold;width:100%;margin-top:8px}
+canvas{image-rendering:pixelated;display:block;width:min(100%,calc((100dvh - 230px)*.8));min-width:220px;margin:auto;border:2px solid #2a211c;touch-action:none;cursor:pointer}
+p{font-size:12px;line-height:1.6;margin:8px 0 0;text-align:center}#status{font-weight:bold;min-height:20px}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="back">← 상점으로</button><h1>코인 받기</h1><span id="who">로그인 확인 중...</span></div>
+  <canvas id="c" width="160" height="200" aria-label="떨어지는 코인을 바구니로 받는 게임"></canvas>
+  <button id="start">시작하기</button>
+  <p id="status" role="status"></p>
+  <p>바구니를 끌거나 방향키로 움직여서 30초 동안 코인을 받으세요. 돌에 맞으면 3점이 깎여요.<br>1점에 1코인, 한 판에 30코인, 하루에 100코인까지 받아요.</p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/shop.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+  const TIME = 30, keys = {};
+  let me = null, wallet = null, playing = false, saving = false, last = 0, t = 0, next = 0, x = 80, score = 0, things = [], hurt = 0;
+  const R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(a), Math.round(b), w, h); };
+
+  function draw() {
+    R(0, 0, 160, 200, '#A9D8EA'); R(12, 24, 34, 8, '#E8F8FF'); R(20, 18, 18, 8, '#E8F8FF'); R(104, 46, 38, 8, '#E8F8FF'); R(114, 40, 18, 8, '#E8F8FF');
+    R(0, 178, 160, 22, '#7DBB4B'); R(0, 178, 160, 3, '#4F8A45');
+    things.forEach(o => { if (o.rock) { R(o.x - 5, o.y - 8, 10, 8, '#3A3F4D'); R(o.x - 4, o.y - 9, 8, 9, '#3A3F4D'); R(o.x - 4, o.y - 8, 8, 7, '#8C929E'); R(o.x - 3, o.y - 7, 3, 2, '#C4C9D1'); } else drawCoin(g, o.x, o.y, t + o.x); });
+    const c = hurt > 0 ? '#E5484D' : '#A56C46';
+    R(x - 14, 168, 28, 4, '#3E2B1F'); R(x - 12, 172, 24, 12, '#3E2B1F'); R(x - 13, 169, 26, 2, '#D9A66C'); R(x - 11, 172, 22, 10, c); for (let i = -9; i < 10; i += 5) R(x + i, 173, 2, 8, '#8A5A3B');
+    g.font = '11px Galmuri11, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#172217';
+    g.fillText(`점수 ${score}`, 5, 13); g.textAlign = 'right'; g.fillText(`${Math.max(0, Math.ceil(TIME - t))}초`, 155, 13);
+  }
+  function step(dt) {
+    t += dt; hurt -= dt;
+    if (keys.left) x -= 130 * dt; if (keys.right) x += 130 * dt; x = Math.max(14, Math.min(146, x));
+    if (t >= next && t < TIME - 1) { next = t + .62 - t * .006; things.push({ x: 10 + Math.random() * 140, y: -2, v: 62 + t * 2 + Math.random() * 25, rock: Math.random() < .24 }); }
+    things = things.filter(o => {
+      o.y += o.v * dt;
+      if (o.y > 168 && o.y < 184 && Math.abs(o.x - x) < 17) { if (o.rock) { score = Math.max(0, score - 3); hurt = .3; } else score++; return false; }
+      return o.y < 190;
+    });
+    if (t >= TIME) end();
+  }
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    if (playing) step(dt);
+    draw(); requestAnimationFrame(frame);
+  }
+  async function end() {
+    playing = false;
+    if (!me) { $('status').textContent = `${score}점! 로그인하면 코인을 받을 수 있어요.`; buttons(); return; }
+    saving = true; buttons(); $('status').textContent = '코인을 저장하는 중...';
+    try {
+      const n = await OLHShop.finishGame(me.id, score);
+      $('status').textContent = n ? `${score}점! ${n}코인을 받았어요.` : score ? '오늘 받을 수 있는 코인을 다 받았어요. 내일 또 만나요!' : '0점이에요. 다시 해 봐요!';
+    } catch (err) { $('status').textContent = '코인을 저장하지 못했어요: ' + OLHShop.errorText(err); }
+    saving = false; buttons();
+  }
+  function buttons() { $('start').disabled = playing || saving; $('start').textContent = playing ? '게임 중...' : t ? '다시 하기' : '시작하기'; if (me && wallet) $('who').textContent = `${wallet.balance || 0}코인`; }
+  $('start').onclick = () => { if (playing || saving) return; playing = true; t = 0; next = .4; score = 0; things = []; x = 80; $('status').textContent = me && wallet && !OLHShop.gameLeft(wallet) ? '오늘 코인은 다 받았어요. 연습으로 할 수 있어요.' : ''; buttons(); };
+  const move = e => { const r = cv.getBoundingClientRect(); x = (e.clientX - r.left) / r.width * 160; };
+  cv.addEventListener('pointerdown', e => { move(e); try { cv.setPointerCapture(e.pointerId); } catch {} });
+  cv.addEventListener('pointermove', move);
+  const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
+  addEventListener('keydown', e => { if (K[e.key]) { keys[K[e.key]] = true; e.preventDefault(); } });
+  addEventListener('keyup', e => { if (K[e.key]) keys[K[e.key]] = false; });
+  // 라운지 오락기에서 왔으면 라운지로, 아니면 상점으로
+  let fromLounge = false;
+  try { fromLounge = (JSON.parse(sessionStorage.getItem('olh_return')) || {}).area === 'L1'; } catch {}
+  if (fromLounge) $('back').textContent = '← 라운지로';
+  $('back').onclick = () => { location.href = fromLounge ? 'game.html' : 'shop.html'; };
+
+  buttons(); requestAnimationFrame(frame);
+  try {
+    OLHFirebase.watchAuthState(state => {
+      if (!state.authenticated || !state.resident) { me = null; $('who').textContent = '연습 모드'; return; }
+      if (me) return;
+      me = state.resident; $('who').textContent = `${me.id}번 ${me.name}`;
+      OLHShop.watchWallet(me.id, w => { wallet = w; buttons(); }, () => { $('status').textContent = '코인 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.'; });
+    });
+  } catch (err) { $('who').textContent = '연습 모드'; }
+})();
+</script>
+</body>
+</html>

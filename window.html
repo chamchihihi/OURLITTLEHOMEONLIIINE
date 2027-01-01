@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 창문 꾸미기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#8fc874;color:#172217;font-family:Galmuri11,sans-serif;padding:12px}
+main{max-width:1000px;margin:auto}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}h1{font-size:18px;margin:0}h2{font-size:14px;margin:0 0 8px}
+#who{margin-left:auto;font-size:12px}
+button,input{font:inherit;font-size:12px;background:#fbfcf3;border:1px solid #607e4c;color:#172217;border-radius:3px;padding:8px 10px}
+button{cursor:pointer}button:hover:not(:disabled){background:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:#ffe9a8;border-color:#8a6a1f;font-weight:bold}
+button:focus-visible,input:focus-visible{outline:3px solid #2f5fa8;outline-offset:1px}
+canvas{image-rendering:pixelated;display:block;width:100%;border:1px solid #607e4c;border-radius:3px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:start}
+.panel{background:#f2f5e5;border:1px solid #607e4c;border-radius:4px;padding:12px;margin-bottom:10px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.row>b{width:58px;font-size:12px}
+.sw{width:30px;height:30px;padding:0}.sw.on{outline:3px solid #172217}input[type=color]{width:42px;height:32px;padding:2px}
+#save{background:#e8b84a;border-color:#8a6a1f;font-weight:bold}
+#status{font-size:12px;font-weight:bold;min-height:18px;margin:8px 0 0}#status.err{color:#a3221f}
+@media(max-width:760px){body{padding:8px}.cols{grid-template-columns:minmax(0,1fr)}button{min-height:38px}.sw{width:38px;height:38px}#who{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="world">← 월드로</button><h1>창문 꾸미기</h1><span id="who">로그인 확인 중...</span></div>
+  <div class="cols">
+    <section class="panel">
+      <h2 id="title"></h2>
+      <canvas id="big" width="56" height="40"></canvas>
+      <div class="row"><button id="day" class="on">낮</button><button id="night">밤</button><button id="lit">불 켜기</button></div>
+      <h2 style="margin-top:14px">건물에서 보이는 모습</h2>
+      <canvas id="whole" width="224" height="128"></canvas>
+      <div class="row"><button id="save">저장하기</button><button id="reset">기본 창문으로</button><button id="shop">상점 가기</button></div>
+      <p id="status" role="status"></p>
+    </section>
+    <section class="panel"><h2>꾸미기</h2><div id="parts"></div></section>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/villa.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/shop.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const LABELS = { curtain: '커튼', plant: '화분', rail: '난간', lights: '전구', charm: '장식' };
+  let me = null, all = {}, loaded = false, busy = false, night = false, lit = false;
+  let decor = normalizeWindowDecor({}), saved = JSON.stringify(decor);
+
+  let owned = {};
+  const locked = k => isShopKey(k) && !owned[k];
+  const homeId = () => me ? me.id : '02';
+  const building = () => getResidentBuilding(homeId());
+  const dirty = () => JSON.stringify(decor) !== saved;
+  function status(text, err) { $('status').textContent = text; $('status').className = err ? 'err' : ''; }
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function button(text, on, fn) { const b = el('button', on ? 'on' : '', text); b.type = 'button'; b.setAttribute('aria-pressed', !!on); b.onclick = fn; return b; }
+  function row(label, items) { const r = el('div', 'row'); r.append(el('b', '', label), ...items); return r; }
+  function set(k, v) { decor[k] = v; status(locked(v) ? '미리보기예요. 상점에서 사면 저장할 수 있어요.' : ''); render(); }
+  function colorRow(k, label) {
+    const c = el('input'); c.type = 'color'; c.value = decor[k] === 'theme' ? '#ffffff' : decor[k]; c.setAttribute('aria-label', `${label} 직접 고르기`);
+    c.onchange = () => set(k, c.value.toUpperCase());
+    return row(label, [button('건물색', decor[k] === 'theme', () => set(k, 'theme')), ...VILLA_COLORS.map(v => {
+      const b = button('', decor[k] === v, () => set(k, v)); b.className = 'sw' + (decor[k] === v ? ' on' : ''); b.style.background = v; b.setAttribute('aria-label', `${label} ${v}`); return b;
+    }), c]);
+  }
+
+  function draw() {
+    const b = { ...building(), x: 0, y: 0 }, id = homeId(), i = b.residents.indexOf(id), u = villaUnitRect(i);
+    const opt = { night, isLit: r => r === id ? lit : false, decorOf: r => r === id ? decor : all[r] };
+    [['whole', 0, 0], ['big', u.x - 11, u.y - 9]].forEach(([cid, x, y]) => {
+      const c = $(cid), g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      g.save(); g.translate(-x, -y); drawVillaBuilding(g, b, opt);
+      if (night) {
+        g.fillStyle = 'rgba(18,28,62,.46)'; g.fillRect(0, 0, 224, 128); g.globalCompositeOperation = 'lighter';
+        villaWindowGlow(g, u.x, u.y, lit, decor, 1);
+      }
+      g.restore();
+    });
+  }
+  function render() {
+    $('title').textContent = me ? `${building().name} ${me.id}호 · ${me.name}` : '예시 창문 (A동 02호)';
+    $('parts').replaceChildren(
+      ...Object.entries(VILLA_DECOR).flatMap(([k, opts]) => {
+        const r = row(LABELS[k], Object.entries(opts).map(([id, name]) => button(locked(id) ? `${name} · ${shopPrice(id)}코인` : name, decor[k] === id, () => set(k, id))));
+        return k === 'curtain' ? [r, colorRow('curtainColor', '커튼 색'), colorRow('frame', '창틀 색')] : [r];
+      }));
+    $('day').className = night ? '' : 'on'; $('night').className = night ? 'on' : ''; $('lit').className = lit ? 'on' : '';
+    $('lit').textContent = lit ? '불 끄기' : '불 켜기';
+    $('save').disabled = !me || !loaded || busy; $('reset').disabled = busy;
+    $('save').textContent = busy ? '저장하는 중...' : me ? '저장하기' : '로그인하면 저장할 수 있어요';
+    draw();
+  }
+
+  $('day').onclick = () => { night = false; render(); };
+  $('night').onclick = () => { night = true; render(); };
+  $('lit').onclick = () => { lit = !lit; render(); };
+  $('reset').onclick = () => { decor = normalizeWindowDecor({}); status('기본 창문으로 바꿨어요. 저장해야 월드에 반영돼요.'); render(); };
+  $('world').onclick = () => { location.href = 'game.html'; };
+  addEventListener('beforeunload', e => { if (me && dirty()) e.preventDefault(); });
+
+  $('shop').onclick = () => { location.href = 'shop.html'; };
+
+  $('save').onclick = async () => {
+    if (!me || !loaded || busy) return;
+    if (Object.values(decor).some(locked)) { status('아직 사지 않은 아이템이 있어요. 상점에서 산 뒤 저장해 주세요.', true); return; }
+    const data = JSON.stringify(decor);
+    busy = true; render();
+    try {
+      await OLHFirebase.saveWindowDecor(me.id, decor);
+      saved = data; status('저장했어요! 월드에서 친구들에게도 보여요.');
+    } catch (err) {
+      status(/permission/i.test(`${err && err.code} ${err && err.message}`) ? '저장 권한이 없어요. 관리자가 새 Firebase 보안 규칙을 게시해야 해요.' : '저장하지 못했어요: ' + err.message, true);
+    }
+    busy = false; render();
+  };
+
+  render();
+  const practice = text => { me = null; $('who').textContent = text; render(); };
+  try {
+    OLHFirebase.watchAuthState(state => {
+      if (!state.authenticated || !state.resident) { practice('연습 모드 · 로그인하면 저장할 수 있어요'); return; }
+      if (me) return;
+      me = state.resident;
+      $('who').textContent = `${me.id}번 ${me.name}`;
+      render();
+      OLHShop.watchOwned(me.id, o => { owned = o; render(); });
+      OLHFirebase.watchAllWindowDecor(data => {
+        all = data || {};
+        // 꾸미는 중이면 덮어쓰지 않음
+        const keep = busy || dirty();
+        loaded = true;
+        if (!keep) { decor = normalizeWindowDecor(all[me.id]); saved = JSON.stringify(decor); }
+        render();
+      }, () => status('창문 정보를 불러오지 못했어요. 관리자가 새 Firebase 보안 규칙을 게시해야 해요.', true));
+    });
+  } catch (err) {
+    practice('연습 모드 · 온라인에 연결하지 못했어요');
+  }
+})();
+</script>
+</body>
+</html>

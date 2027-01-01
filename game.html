@@ -17,9 +17,13 @@
   <div class="top-right">
     <button type="button" id="lightToggleBtn" class="top-btn" title="내 방 창문 불빛 켜기/끄기">💡 방 불빛</button>
     <button type="button" id="seasonBtn" class="top-btn" title="동복 / 하복 전환">👕 동복</button>
-    <button type="button" id="windowsBtn" class="top-btn" title="A·B·C동 23개 창문 한눈에 보기">🏢 창문(23)</button>
+    <button type="button" id="windowsBtn" class="top-btn" title="A·B·C동 24개 창문 한눈에 보기">🏢 창문(24)</button>
+    <button type="button" id="carBtn" class="top-btn" title="내 자동차 부르기">🚗 내 차</button>
+    <a href="shop.html" class="top-link" id="coinLink">🪙 상점 ↗</a>
     <a href="rooms.html" class="top-link">내 방 꾸미기 ↗</a>
+    <a href="window.html" class="top-link">창문 꾸미기 ↗</a>
     <a href="editor.html" class="top-link">도트 편집실 ↗</a>
+    <a href="garage.html" class="top-link">자동차 제작실 ↗</a>
     <a href="characters.html" class="top-link">캐릭터 시트</a>
     <button type="button" id="adminBtn" class="top-btn admin-only" hidden>🛠 관리자</button>
     <span id="status" class="conn-status">● 연결 중...</span>
@@ -44,7 +48,7 @@
 <div class="layout" data-show="world">
   <aside class="panel" id="friends">
     <div class="panel-head">
-      <h2>입주민 (<span id="onlineCount">0</span>/23)</h2>
+      <h2>입주민 (<span id="onlineCount">0</span>/24)</h2>
       <label class="mini-toggle" title="오프라인 주민을 반투명 미리보기 NPC로 지도에 표시">
         <input type="checkbox" id="showOfflineNpc"> 오프라인 NPC
       </label>
@@ -56,9 +60,11 @@
     <div class="screen" id="screen">
       <canvas id="game" width="320" height="180"></canvas>
       <div id="overlay"></div>
+      <div id="areaBadge" class="area-badge" hidden></div>
       <div id="hoverTip" class="hover-tip" hidden></div>
+      <button type="button" id="actBtn" class="act-btn" hidden></button>
     </div>
-    <div class="stage-hint">이동: WASD / 방향키 · 창문/친구 클릭: 프로필 &amp; 방 방문</div>
+    <div class="stage-hint">이동: WASD / 방향키 · 문, 엘리베이터, 차: E · 창문/친구 클릭: 프로필 &amp; 방 방문</div>
     <div class="pad" id="pad">
       <button data-d="up" aria-label="위로">▲</button>
       <button data-d="left" aria-label="왼쪽으로">◀</button>
@@ -122,11 +128,44 @@
   </div>
 </div>
 
-<!-- A·B·C동 23개 창문 한눈에 보기 모달 -->
+<!-- 내 차 부르기 -->
+<div id="carModal" class="modal-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="carTitle">
+    <div class="modal-head">
+      <h3 id="carTitle">내 차</h3>
+      <button type="button" class="modal-close" data-close="carModal" aria-label="닫기">✕</button>
+    </div>
+    <div id="carBody"></div>
+  </div>
+</div>
+
+<!-- 엘리베이터 층 고르기 -->
+<div id="floorModal" class="modal-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="floorTitle">
+    <div class="modal-head">
+      <h3 id="floorTitle">엘리베이터</h3>
+      <button type="button" class="modal-close" data-close="floorModal" aria-label="닫기">✕</button>
+    </div>
+    <div id="floorButtons" class="floor-buttons"></div>
+  </div>
+</div>
+
+<!-- 라운지 카페 · 영화방 · 연습실 -->
+<div id="loungeModal" class="modal-backdrop" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="loungeTitle">
+    <div class="modal-head">
+      <h3 id="loungeTitle">라운지</h3>
+      <button type="button" class="modal-close" data-close="loungeModal" aria-label="닫기">✕</button>
+    </div>
+    <div id="loungeBody"></div>
+  </div>
+</div>
+
+<!-- A·B·C동 24개 창문 한눈에 보기 모달 -->
 <div id="windowsModal" class="modal-backdrop" hidden>
   <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="windowsTitle">
     <div class="modal-head">
-      <h3 id="windowsTitle">🏢 A·B·C동 창문 현황 (23세대)</h3>
+      <h3 id="windowsTitle">🏢 A·B·C동 창문 현황 (24세대)</h3>
       <button type="button" class="modal-close" data-close="windowsModal">✕</button>
     </div>
     <p class="modal-sub">창문 불빛(💡)과 실제 접속 상태(● 온라인)는 별도로 표시돼요. 창문을 누르면 프로필과 방 방문 요청을 열 수 있어요.</p>
@@ -167,7 +206,12 @@
       </section>
 
       <section class="admin-box">
-        <h4>👥 전체 입주민 접속 현황 (23명)</h4>
+        <h4>🌷 광장 꾸미기</h4>
+        <div class="admin-row"><button type="button" id="plazaBtn">광장 장식과 계절 효과 바꾸기</button></div>
+      </section>
+
+      <section class="admin-box">
+        <h4>👥 전체 입주민 접속 현황 (24명)</h4>
         <div id="adminSummary" class="admin-summary"></div>
         <div class="admin-table-wrap">
           <table class="admin-table">
@@ -194,6 +238,11 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/firebase-service.js"></script>
 <script src="js/characters.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/villa.js"></script>
+<script src="js/plaza.js"></script>
+<script src="js/interior.js"></script>
+<script src="js/shop.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
