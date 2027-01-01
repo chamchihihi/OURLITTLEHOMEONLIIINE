@@ -24,7 +24,7 @@ function residentIdToEmail(residentId) {
 
 function emailToResidentId(email) {
   if (typeof email !== "string") return null;
-  const m = email.trim().toLowerCase().match(/^resident(0[2-9]|1[0-9]|2[1-5])@ourlittlehome\.online$/);
+  const m = email.trim().toLowerCase().match(/^resident(0[2-9]|1[0-9]|2[1-57])@ourlittlehome\.online$/);
   return m ? m[1] : null;
 }
 

@@ -44,7 +44,7 @@
       case 'auth/user-not-found':
         return '주민 번호 또는 개인 입주 코드가 올바르지 않아요. 다시 확인해 주세요.';
       case 'auth/invalid-email':
-        return '올바른 주민 번호(02~19, 21~25)를 선택해 주세요.';
+        return '올바른 주민 번호(02~19, 21~25, 27)를 선택해 주세요.';
       case 'auth/user-disabled':
         return '현재 비활성화된 입주민 계정이에요. 관리자(10번 시율)에게 문의해 주세요.';
       case 'auth/too-many-requests':
@@ -62,7 +62,7 @@
     const { auth: a } = ensureInit();
     const normId = normalizeResidentId(residentId);
     if (!normId) {
-      throw new Error('유효한 주민 번호(02~19, 21~25)를 입력해 주세요. (01번, 20번은 존재하지 않아요)');
+      throw new Error('유효한 주민 번호(02~19, 21~25, 27)를 입력해 주세요. (01번, 20번은 존재하지 않아요)');
     }
     const cleanCode = String(inviteCode || '').trim();
     if (!cleanCode) {
@@ -122,7 +122,7 @@
       const residentId = emailToResidentId(user.email);
       const resident = residentId ? getResidentById(residentId) : null;
       if (!resident) {
-        // 허용된 23명 계정이 아닌 경우 즉시 로그아웃
+        // 허용된 24명 계정이 아닌 경우 즉시 로그아웃
         console.warn('허용되지 않은 계정 이메일:', user.email);
         await a.signOut();
         currentUser = null;
@@ -462,6 +462,63 @@
     return d.ref(`pixelEdits/${residentId}/${dir}`).set(patchObj);
   }
 
+  // ===== 광장 꾸미기 (모두 볼 수 있고 관리자 10번만 저장) =====
+  function watchPlaza(cb, onError) {
+    const { db: d } = ensureInit();
+    const ref = d.ref('plazaDecor');
+    const handler = snap => cb(snap.val() || {});
+    ref.on('value', handler, err => { if (onError) onError(err); });
+    return () => ref.off('value', handler);
+  }
+
+  async function savePlaza(plaza) {
+    await ensureInit().db.ref('plazaDecor').set({
+      ...normalizePlaza(plaza),
+      updatedAt: firebase.database.ServerValue.TIMESTAMP,
+    });
+  }
+
+  // ===== 창문 꾸미기 (모든 입주민이 볼 수 있고 본인만 저장) =====
+  function watchAllWindowDecor(cb, onError) {
+    const { db: d } = ensureInit();
+    const ref = d.ref('windowDecor');
+    const handler = snap => cb(snap.val() || {});
+    ref.on('value', handler, err => { if (onError) onError(err); });
+    return () => ref.off('value', handler);
+  }
+
+  async function saveWindowDecor(residentId, decor) {
+    await ensureInit().db.ref(`windowDecor/${residentId}`).set({
+      ...normalizeWindowDecor(decor),
+      updatedAt: firebase.database.ServerValue.TIMESTAMP,
+    });
+  }
+
+  // ===== 내 자동차 (주민당 slot1~slot3, 최대 3대) =====
+  function carRef(residentId, slot) {
+    if (!/^slot[1-3]$/.test(slot)) throw new Error('자동차는 최대 3대까지 저장할 수 있어요.');
+    return ensureInit().db.ref(`cars/${residentId}/${slot}`);
+  }
+
+  function watchCars(residentId, cb, onError) {
+    const { db: d } = ensureInit();
+    const ref = d.ref(`cars/${residentId}`);
+    const handler = snap => cb(snap.val() || {});
+    ref.on('value', handler, err => { if (onError) onError(err); });
+    return () => ref.off('value', handler);
+  }
+
+  async function saveCar(residentId, slot, car) {
+    await carRef(residentId, slot).set({
+      ...normalizeCar(car),
+      updatedAt: firebase.database.ServerValue.TIMESTAMP,
+    });
+  }
+
+  async function deleteCar(residentId, slot) {
+    await carRef(residentId, slot).remove();
+  }
+
   // ===== 친구 방 방문 요청 / 수락 / 거절 + 방 안 대화 =====
   function sendVisitRequest(hostId, guestResident) {
     const { db: d } = ensureInit();
@@ -601,6 +658,13 @@
     deleteCustomFurniture,
     watchAllPixelEdits,
     savePixelEdit,
+    watchPlaza,
+    savePlaza,
+    watchAllWindowDecor,
+    saveWindowDecor,
+    watchCars,
+    saveCar,
+    deleteCar,
     sendVisitRequest,
     cancelVisitRequest,
     respondVisitRequest,

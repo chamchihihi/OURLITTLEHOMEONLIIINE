@@ -10,6 +10,7 @@ const BODY = { // [11, 12, 13번째 줄]  (앞 / 뒤 / 옆)
   summer: { down: ["....#LLLLL#.....","...#sLLLLLs#....","...#sLpppLs#...."], up: ["....#LLLLL#.....","...#sLLLLLs#....","...#sLpppLs#...."], side: ["....#LLLLL#.....","....#LLLLs#.....","....#ppLps#....."] },
   gray:   { down: ["....#ccccc#.....","...#scccccs#....","...##ppppp##...."], up: ["....#ccccc#.....","...#scccccs#....","...##ppppp##...."], side: ["....#ccccc#.....","....#ccccs#.....","....#ppppp#....."] },
 };
+const SHOW_HEAD_ANIMALS = false; // 리뉴얼: 머리 위 동물 장식 숨김 (데이터는 보존)
 const ANIMAL = { // 머리 위에 올라가는 동물 6x4
   redpanda: { c: { R: '#C8602A', W: '#FFF4E6', K: '#2A1A14' }, r: ["WR..RW", "RRRRRR", "RKRRKR", ".RWWR."] },
   raccoon:  { c: { G: '#8C8C98', W: '#F2F2F2', K: '#2A2A2A' }, r: ["G....G", "GGGGGG", "KKGGKK", ".GWWG."] },
@@ -127,7 +128,7 @@ function makeBaseSprite(spec, dir, frame, seasonOverride) {
   if (spec.style === 'buzz') for (let y = 2; y <= 6; y++) rows[y] = rows[y].replace(/h/g, 'q');
   const body = dir === 'left' ? rows.map(r => [...r].reverse().join('')) : rows;
   put(body, 4, pal);
-  const animalIds = Array.isArray(spec.headAnimals)
+  const animalIds = !SHOW_HEAD_ANIMALS ? [] : Array.isArray(spec.headAnimals)
     ? spec.headAnimals
     : (spec.headAnimal ? [spec.headAnimal] : []);
   const slots = animalIds.length === 3 ? [0, 5, 10] : animalIds.length === 2 ? [0, 10] : [0];

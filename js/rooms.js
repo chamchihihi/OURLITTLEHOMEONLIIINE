@@ -366,10 +366,15 @@
       const cg = canvas.getContext('2d');
       cg.imageSmoothingEnabled = false;
       cg.drawImage(makeSprite(resident, p.dir || 'down', p.moving ? 1 : 0, p.season), 0, 0);
+      const pet = document.createElement('img');
+      pet.className = 'room-actor-pet';
+      if (!resident.noPet) pet.src = `assets/pets/${id}.png`;
+      pet.alt = `${resident.name}의 펫`;
       const name = document.createElement('span');
       name.className = 'room-actor-name';
       name.textContent = `${id} ${resident.name}`;
-      actor.append(canvas, name);
+      if (resident.noPet) actor.append(canvas, name);
+      else actor.append(pet, canvas, name);
       root.append(actor);
     });
   }
@@ -456,6 +461,7 @@
         cell.classList.add('occupied');
         if (canEdit && item === selectedTile) cell.classList.add('selected');
         if (!isAnchor) return;
+        cell.classList.add('anchor'); // 옆 칸 바닥이 큰 가구를 덮지 않게
         const c = document.createElement('canvas');
         c.width = 16;
         c.height = 16;

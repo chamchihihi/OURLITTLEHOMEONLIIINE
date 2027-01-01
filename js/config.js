@@ -1,11 +1,11 @@
 // ===== 게임 기본 설정 =====
 const GAME = { W: 320, H: 180, TILE: 16, SPEED: 44, season: 'winter' }; // season: 'winter'(동복) / 'summer'(하복)
 
-// ===== 입주민 23명 (반 번호 = ID, 01번과 20번 제외, 09번 건영 포함, 10번 시율 관리자) =====
+// ===== 입주민 24명 (반 번호 = ID, 01번과 20번 제외, 09번 건영 포함, 10번 시율 관리자) =====
 // style: short 짧은머리 / bob 단발 / mid 중단발 / long 장발 / pony 포니테일 / longpony 장발 포니테일
 //        bowl 바가지 / buzz 까까머리 / perm 파마 / messy 헝클어진 / shortbangs 앞머리 짧음 / tinybangs 앞머리 아주 짧음
 //        part 가르마 / slick 넘긴머리 / me 시율(카페 노바나 도트)
-// headAnimal: 머리 위에 올라가는 동물 (동물이 2개 이상인 친구만)
+// headAnimal: 예전 머리 위 동물 데이터 (보존용, 표시 여부는 characters.js의 SHOW_HEAD_ANIMALS)
 const BLACK = '#2E2522', BROWN = '#7A5234', DARKBROWN = '#3B2A20';
 const ADMIN_RESIDENT_ID = '10';
 
@@ -36,11 +36,12 @@ const RESIDENTS = [
   R_(23, '지우',   BLACK, 'perm',       false, ['고양이'], '아는 게 많다', { headAnimal: 'cat' }),
   R_(24, '윤슬',   BROWN, 'long',       true,  ['개'], '사람이다', { headAnimal: 'dog' }),
   R_(25, '정우',   BLACK, 'short',      true,  ['크레스티드 게코'], '도마뱀 집사', { headAnimal: 'gecko' }),
+  R_(27, '나현',   BLACK, 'bob',        true,  [], '', { noPet: true }),
 ];
 
 const VALID_RESIDENT_IDS = RESIDENTS.map(r => r.id);
 
-// ===== 3개 동(A동 8명, B동 8명, C동 7명 = 총 23명) + 공용 라운지 =====
+// ===== 3개 동(A동 8명, B동 8명, C동 8명 = 총 24명) + 공용 라운지 =====
 const BUILDINGS = [
   {
     id: 'A',
@@ -66,10 +67,10 @@ const BUILDINGS = [
     id: 'C',
     name: 'C동',
     x: 3, y: 18, w: 14, h: 8, doorX: 9,
-    residents: ['18', '19', '21', '22', '23', '24', '25'],
+    residents: ['18', '19', '21', '22', '23', '24', '25', '27'],
     windowTiles: [
       { tx: 5,  ty: 18, floor: 2 }, { tx: 8,  ty: 18, floor: 2 }, { tx: 11, ty: 18, floor: 2 }, { tx: 14, ty: 18, floor: 2 },
-      { tx: 5,  ty: 25, floor: 1 }, { tx: 7,  ty: 25, floor: 1 }, { tx: 13, ty: 25, floor: 1 },
+      { tx: 5,  ty: 25, floor: 1 }, { tx: 7,  ty: 25, floor: 1 }, { tx: 13, ty: 25, floor: 1 }, { tx: 15, ty: 25, floor: 1 },
     ],
   },
   {
@@ -82,7 +83,7 @@ const BUILDINGS = [
   },
 ];
 
-// 23명 창문 좌표 전체 매핑
+// 24명 창문 좌표 전체 매핑
 const RESIDENT_WINDOWS = BUILDINGS.flatMap(b =>
   b.residents.map((residentId, idx) => ({
     residentId,
