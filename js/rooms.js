@@ -110,84 +110,10 @@
     return out;
   }
 
+  // 그림은 js/room-art.js. 결과: { canvas, rise } (rise = 칸보다 위로 솟은 높이 px)
   function spriteFor(type, rotation = 0) {
-    const c = document.createElement('canvas');
-    c.width = 16;
-    c.height = 16;
-    const g = c.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const wood = '#8b5a3c', light = '#d9ad78', dark = '#493326', cream = '#f4d8b5', green = '#4f6d5a', blue = '#547b9b', pink = '#d8a6a6';
-    switch (type) {
-      case 'bed': rect(1,1,14,14,dark);rect(2,2,12,12,wood);rect(3,3,10,4,cream);rect(3,8,10,5,blue);rect(3,8,4,3,'#9eb9ca');rect(8,8,5,3,'#9eb9ca');rect(2,14,2,1,dark);rect(12,14,2,1,dark);break;
-      case 'desk': rect(2,3,12,8,wood);rect(3,4,10,6,light);rect(3,11,2,4,dark);rect(11,11,2,4,dark);rect(5,5,6,3,blue);rect(7,8,2,1,dark);break;
-      case 'chair': rect(4,2,8,6,wood);rect(3,8,10,4,light);rect(4,12,2,3,dark);rect(10,12,2,3,dark);break;
-      case 'shelf': rect(2,1,12,14,dark);rect(3,2,10,12,wood);rect(3,5,10,1,light);rect(3,9,10,1,light);rect(4,3,2,2,blue);rect(7,3,3,2,pink);rect(4,6,3,2,green);rect(8,6,4,2,cream);rect(4,10,2,3,blue);rect(7,10,3,3,pink);break;
-      case 'sofa': rect(1,4,14,9,dark);rect(2,5,12,7,pink);rect(2,5,3,7,'#bd8dba');rect(11,5,3,7,'#bd8dba');rect(6,6,4,5,'#f4d8b5');rect(3,13,2,1,dark);rect(11,13,2,1,dark);break;
-      case 'plant': rect(5,10,6,4,wood);rect(4,9,8,2,light);rect(7,4,2,6,green);rect(4,5,4,4,green);rect(8,3,4,5,'#8ca58b');rect(6,2,3,3,green);break;
-      case 'lamp': rect(7,8,2,6,dark);rect(5,13,6,1,dark);rect(4,3,8,5,'#e7c65a');rect(6,1,4,2,'#fff2b3');rect(5,8,6,1,light);break;
-      case 'rug': rect(1,3,14,10,'#9b7653');rect(2,4,12,8,'#d9ad78');rect(4,6,8,4,'#e9d5b9');rect(6,7,4,2,'#bd8dba');break;
-      case 'piano': rect(1,4,14,9,dark);rect(2,5,12,7,'#1f2933');rect(3,6,10,4,'#ffffff');for(let x=4;x<13;x+=2)rect(x,6,1,3,dark);rect(3,11,10,1,light);break;
-      case 'guitar': rect(6,2,4,7,wood);rect(4,6,8,7,light);rect(5,7,6,5,wood);rect(7,8,2,2,dark);rect(7,1,2,4,dark);rect(7,1,1,12,'#f4d8b5');break;
-      case 'pet': rect(4,8,8,5,cream);rect(3,6,3,4,cream);rect(10,6,3,4,cream);rect(5,5,2,2,dark);rect(10,5,2,2,dark);rect(6,9,1,1,dark);rect(9,9,1,1,dark);break;
-      case 'poster': rect(2,1,12,14,dark);rect(3,2,10,12,cream);rect(5,4,6,6,blue);rect(6,5,4,4,'#e7c65a');rect(4,11,8,1,wood);break;
-      case 'tv': rect(1,3,14,10,dark);rect(3,5,10,6,blue);rect(7,13,2,2,dark);rect(5,14,6,1,wood);break;
-      case 'table': rect(2,4,12,6,wood);rect(3,5,10,4,light);rect(4,10,2,4,dark);rect(10,10,2,4,dark);break;
-      case 'beanbag': rect(3,5,10,8,pink);rect(4,3,8,3,'#bd8dba');rect(5,12,6,2,'#bd8dba');break;
-      case 'toy': rect(4,5,8,8,pink);rect(3,3,3,4,pink);rect(10,3,3,4,pink);rect(5,7,1,1,dark);rect(10,7,1,1,dark);rect(7,9,2,1,dark);break;
-      case 'statue': {
-        const statueResident = typeof getResidentById === 'function' ? getResidentById('07') : null;
-        if (statueResident && typeof makeSprite === 'function') {
-          const statue = makeSprite(statueResident, 'down', 0, 'winter');
-          g.drawImage(statue, 2, 0, 12, 16);
-          rect(3,14,10,2,dark);
-        } else {
-          rect(6,1,4,3,cream);rect(5,4,6,5,light);rect(4,9,8,3,wood);rect(3,12,10,2,dark);rect(7,5,2,2,dark);
-        }
-        break;
-      }
-      case 'seaside': rect(1,2,14,12,'#8fc9d8');rect(2,3,12,5,'#a9e3e5');rect(2,9,12,4,'#e9d5a4');rect(3,7,4,2,'#fff8dc');rect(9,6,4,2,'#fff8dc');rect(7,3,2,6,green);rect(5,2,5,2,'#75a96d');break;
-      case 'skygrassWallpaper': rect(1,2,14,12,'#9bcfe2');rect(2,3,12,8,'#c5e8ed');rect(3,10,10,3,'#86b978');rect(4,8,2,3,green);rect(10,7,2,4,green);rect(6,4,4,2,'#ffffff');break;
-      case 'flowerpot': rect(5,10,6,4,wood);rect(4,9,8,2,light);rect(7,4,2,6,green);rect(4,5,4,4,green);rect(9,3,3,5,'#8ca58b');break;
-      case 'seed': rect(4,9,8,4,wood);rect(5,8,6,2,light);rect(7,4,2,5,green);rect(8,3,3,3,'#8ca58b');rect(6,2,2,3,green);break;
-      case 'catPlush': rect(4,6,8,8,'#d8a6a6');rect(3,3,4,5,'#d8a6a6');rect(9,3,4,5,'#d8a6a6');rect(5,8,1,1,dark);rect(10,8,1,1,dark);rect(7,10,2,1,dark);break;
-      case 'snowglobe': rect(3,11,10,3,dark);rect(4,4,8,8,'#bde3eb');rect(5,5,6,6,'#eaf7f3');rect(6,8,4,3,green);rect(7,6,2,3,wood);break;
-      case 'rudolph': rect(5,6,7,7,wood);rect(4,4,3,4,wood);rect(10,4,3,4,wood);rect(6,3,1,3,dark);rect(10,2,1,4,dark);rect(7,8,1,1,cream);rect(10,8,1,1,cream);rect(7,10,2,2,'#d65c4d');break;
-      case 'tree': rect(7,11,3,4,wood);rect(4,8,8,4,green);rect(3,5,10,4,'#3f7653');rect(5,2,6,5,'#6fa667');rect(6,4,1,1,'#e7c65a');rect(10,6,1,1,pink);rect(7,8,1,1,'#e7c65a');break;
-      case 'sheetMusic': rect(2,3,12,11,cream);rect(3,4,10,9,'#fff8ec');rect(5,6,1,6,dark);rect(8,5,1,7,dark);rect(11,7,1,5,dark);rect(5,6,7,1,dark);break;
-      case 'lamborghini': rect(2,8,12,5,dark);rect(4,5,7,4,'#e7c65a');rect(6,4,4,2,'#ffe9a3');rect(3,10,3,3,'#1f2933');rect(11,10,3,3,'#1f2933');rect(4,9,8,2,'#e7c65a');break;
-      case 'elephant': rect(4,5,8,8,'#9eb9ca');rect(3,7,3,4,'#9eb9ca');rect(11,8,3,2,'#9eb9ca');rect(5,4,2,2,'#9eb9ca');rect(9,4,2,2,'#9eb9ca');rect(6,8,1,1,dark);rect(10,8,1,1,dark);rect(2,10,3,2,'#9eb9ca');break;
-      case 'dolhareubang': rect(6,2,4,3,wood);rect(5,5,6,6,light);rect(4,11,8,3,dark);rect(7,6,2,2,dark);rect(4,4,2,3,wood);rect(10,4,2,3,wood);break;
-      case 'soccerBall': rect(5,3,6,2,'#ffffff');rect(3,5,10,7,'#ffffff');rect(5,12,6,2,'#ffffff');rect(7,6,2,2,dark);rect(4,8,2,2,dark);rect(10,8,2,2,dark);rect(7,11,2,2,dark);break;
-      case 'soccerShoes': rect(2,6,5,6,'#d65c4d');rect(9,5,5,6,'#d65c4d');rect(2,11,6,2,dark);rect(8,10,6,2,dark);rect(4,5,2,2,'#fff3cf');rect(11,4,2,2,'#fff3cf');break;
-      case 'soccerUniform': rect(4,3,8,3,'#d65c4d');rect(3,6,10,7,'#d65c4d');rect(5,7,2,6,dark);rect(9,6,2,7,dark);rect(7,4,2,9,'#fff3cf');rect(4,13,3,1,dark);rect(9,13,3,1,dark);break;
-      case 'baseball': rect(4,4,8,8,'#fff8ec');rect(5,3,2,2,'#d65c4d');rect(7,5,2,2,'#d65c4d');rect(9,7,2,2,'#d65c4d');rect(6,9,2,2,'#d65c4d');rect(8,11,2,1,'#d65c4d');break;
-      case 'glove': rect(3,5,10,8,'#c1844f');rect(5,3,3,4,'#c1844f');rect(8,2,3,5,'#c1844f');rect(11,4,2,5,'#c1844f');rect(6,7,4,4,'#d9ad78');rect(7,8,2,2,'#fff8ec');break;
-      case 'baseballBat': rect(7,1,3,12,wood);rect(6,12,5,2,dark);rect(6,2,5,2,light);break;
-      case 'battingGloves': rect(2,7,5,6,'#547b9b');rect(9,6,5,6,'#547b9b');rect(3,5,3,3,'#9eb9ca');rect(10,4,3,3,'#9eb9ca');rect(4,9,1,2,cream);rect(11,8,1,2,cream);break;
-      case 'baseballHelmet': rect(4,4,8,8,'#547b9b');rect(5,2,6,4,'#547b9b');rect(3,7,3,3,'#547b9b');rect(9,6,5,2,dark);rect(6,4,2,2,'#9eb9ca');break;
-      case 'blackHole': rect(2,2,12,12,'#1f2933');rect(4,4,8,8,'#2d2634');rect(6,6,4,4,'#000000');rect(5,5,1,1,'#bd8dba');rect(10,5,1,1,'#547b9b');rect(5,10,1,1,'#e7c65a');rect(10,10,1,1,'#d65c4d');break;
-      case 'gamingComputer': rect(2,2,12,10,dark);rect(3,3,10,8,'#1f2933');rect(4,4,8,6,'#8dd8d1');rect(5,5,2,1,'#d65c4d');rect(7,5,2,1,'#e7c65a');rect(9,5,2,1,'#bd8dba');rect(4,11,8,2,light);rect(6,13,4,1,dark);break;
-      case 'gamingPc': rect(4,2,8,12,dark);rect(5,3,6,9,'#1f2933');rect(6,4,1,6,'#d65c4d');rect(7,4,1,6,'#e7c65a');rect(8,4,1,6,'#8dd8d1');rect(9,4,1,6,'#bd8dba');rect(6,11,4,1,light);break;
-      case 'soundproofBooth': rect(1,1,14,14,dark);rect(3,3,10,10,'#6d5a73');rect(4,4,8,8,'#927b91');rect(5,5,6,6,'#c09db8');rect(7,6,2,5,dark);rect(6,11,4,1,light);break;
-      case 'outlet': rect(4,3,8,10,cream);rect(5,4,6,8,'#fff8ec');rect(6,6,1,3,dark);rect(9,6,1,3,dark);rect(7,10,2,1,wood);break;
-      case 'phoneCharger': rect(6,5,4,5,cream);rect(7,3,2,3,dark);rect(5,9,6,2,light);rect(8,10,1,4,dark);rect(9,13,3,1,dark);break;
-      case 'nintendo': rect(2,5,12,7,dark);rect(3,4,5,8,'#d65c4d');rect(8,4,5,8,'#547b9b');rect(5,6,6,4,'#8dd8d1');rect(6,7,1,1,dark);rect(9,7,1,1,dark);rect(4,13,2,1,dark);rect(10,13,2,1,dark);break;
-      case 'spaceTheme': rect(1,1,14,14,'#182442');rect(2,2,12,12,'#283b69');rect(3,4,1,1,'#ffffff');rect(6,2,1,1,'#e7c65a');rect(11,4,1,1,'#ffffff');rect(4,9,1,1,'#bd8dba');rect(9,11,1,1,'#8dd8d1');rect(12,8,1,1,'#ffffff');rect(5,6,6,5,'#394f89');rect(7,5,2,7,'#e7c65a');rect(5,8,6,2,'#d65c4d');break;
-      case 'chiikawaBook': rect(2,3,12,10,cream);rect(3,4,5,8,'#fff8ec');rect(8,4,5,8,'#f4d8b5');rect(4,6,3,3,'#fff3cf');rect(9,6,3,3,'#d8a6a6');rect(5,7,1,1,dark);rect(10,7,1,1,dark);rect(6,10,5,1,wood);break;
-      case 'cashBundle': rect(2,5,12,8,'#4f6d5a');rect(3,4,10,2,'#e7c65a');rect(4,7,8,2,'#8fc874');rect(3,10,10,2,'#e7c65a');rect(5,6,2,1,'#fff3cf');rect(9,9,2,1,'#fff3cf');rect(6,12,5,1,'#d9ad78');break;
-      case 'galaxyModel': rect(2,6,12,4,dark);rect(4,4,8,8,'#2d2634');rect(5,5,6,6,'#547b9b');rect(6,7,5,2,'#d8a6a6');rect(8,5,2,6,'#e7c65a');rect(3,13,10,2,wood);rect(7,2,2,3,'#fff3cf');break;
-      case 'lizardTerrarium': rect(2,3,12,11,dark);rect(3,4,10,9,'#b8d8c0');rect(4,10,8,2,wood);rect(5,8,5,2,green);rect(7,6,3,2,'#8ca58b');rect(9,5,3,2,'#4f6d5a');rect(6,7,1,1,'#d65c4d');rect(4,13,8,1,wood);break;
-      case 'herpCertificate': rect(2,1,12,14,dark);rect(3,2,10,12,cream);rect(5,4,6,2,'#8fc874');rect(4,7,8,1,wood);rect(4,9,8,1,wood);rect(5,11,5,1,'#547b9b');rect(10,3,2,2,'#e7c65a');break;
-      // 공간을 나누는 가구: 기본 방향은 가로, 회전 버튼으로 세로 배치 가능
-      case 'partition': rect(1,6,14,4,dark);rect(2,7,12,2,wood);rect(3,5,1,8,light);rect(7,5,1,8,light);rect(11,5,1,8,light);break;
-      case 'lowPartition': rect(1,8,14,5,dark);rect(2,9,12,3,wood);rect(4,8,2,1,light);rect(10,8,2,1,light);break;
-      case 'door': rect(2,2,12,12,dark);rect(3,3,10,11,wood);rect(5,5,6,9,light);rect(6,6,4,7,wood);rect(9,9,1,1,cream);break;
-      default: rect(3,3,10,10,wood);rect(4,4,8,8,light);
-    }
-    return rotateCanvas(c, rotation);
+    return ROOM_ART.sprite(type, furnitureMeta[type] || [1, 1], rotation, targetResident && targetResident.id);
   }
-
   function customSprite(item, rotation = 0) {
     const c = document.createElement('canvas');
     c.width = 16;
@@ -210,7 +136,7 @@
     if (String(type).startsWith('custom:')) {
       const id = String(type).slice(7);
       const item = customItems.find(x => x.id === id);
-      return item ? customSprite(item, rotation) : spriteFor('toy', rotation);
+      return item ? { canvas: customSprite(item, rotation), rise: 0 } : spriteFor('toy', rotation);
     }
     return spriteFor(type, rotation);
   }
@@ -227,10 +153,11 @@
     b.className = 'item';
     b.dataset.item = type;
     const c = document.createElement('canvas');
-    c.width = 16;
-    c.height = 16;
+    const art = customItem ? customSprite(customItem, 0) : spriteFor(type, 0).canvas;
+    c.width = art.width;
+    c.height = art.height;
     c.className = 'catalog-sprite';
-    drawCanvas(c.getContext('2d'), customItem ? customSprite(customItem, 0) : spriteFor(type, 0));
+    drawCanvas(c.getContext('2d'), art);
     const span = document.createElement('span');
     span.textContent = name;
     b.append(c, span);
@@ -263,6 +190,11 @@
   function buildGrid() {
     const actors = $('roomActors');
     roomEl.innerHTML = '';
+    const ground = document.createElement('canvas');
+    ground.id = 'roomGround';
+    ground.width = 256;
+    ground.height = 192;
+    roomEl.append(ground);
     for (let y = 0; y < 12; y++) {
       for (let x = 0; x < 16; x++) {
         const cell = document.createElement('div');
@@ -360,6 +292,7 @@
       const y = Math.max(1.2, Math.min(11.5, Number(p.y) || 10.5));
       actor.style.left = `${(x / 16) * 100}%`;
       actor.style.top = `${(y / 12) * 100}%`;
+      actor.style.zIndex = 10 + Math.round(y * 10); // 가구 앞뒤 순서
       const canvas = document.createElement('canvas');
       canvas.width = 16;
       canvas.height = 20;
@@ -368,6 +301,7 @@
       cg.drawImage(makeSprite(resident, p.dir || 'down', p.moving ? 1 : 0, p.season), 0, 0);
       const pet = document.createElement('img');
       pet.className = 'room-actor-pet' + (p.dir === 'left' ? ' left' : p.dir === 'right' ? ' right' : '');
+      pet.onload = () => { pet.style.width = `${pet.naturalWidth / 2.56}cqw`; };
       if (!resident.noPet) pet.src = `assets/pets/${id}.png?v=2`;
       pet.alt = `${resident.name}의 펫`;
       const name = document.createElement('span');
@@ -383,7 +317,7 @@
     if (x < 0.55 || x > 15.45 || y < 1.2 || y > 11.45) return true;
     const tx = Math.floor(x), ty = Math.floor(y);
     return (roomData.items || []).some(item => {
-      if (item.type === 'door') return false;
+      if (ROOM_ART.canWalk(item.type)) return false; // 문, 러그 같은 바닥 장식은 지나감
       return itemCells(item).includes(cellIndex(tx, ty));
     });
   }
@@ -434,6 +368,14 @@
     roomMoveTimer = setInterval(() => moveRoom(direction), 75);
   }
 
+  const isNight = () => { const h = new Date(Date.now() + 9 * 3600000).getUTCHours(); return h < 6 || h >= 18; };
+  function drawRoomShell() {
+    const safe = (c, d) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : d;
+    const data = { wall: safe(roomData.wall, wallColors[0]), floor: safe(roomData.floor, floorColors[0]), lightOn: roomData.lightOn, night: isNight() };
+    ROOM_ART.drawWall($('roomBack').getContext('2d'), data, targetResident.id);
+    ROOM_ART.drawFloor($('roomGround').getContext('2d'), data, targetResident.id);
+  }
+
   function renderRoom() {
     if (!targetResident) return;
     const b = getResidentBuilding(targetResident.id);
@@ -443,10 +385,9 @@
     $('ownerSub').textContent = canEdit ? '내 개인 생활 공간 (편집 가능)' : '친구 방 방문 중 (구경 전용)';
     renderOwnerAvatar();
 
-    roomEl.style.setProperty('--wall', roomData.wall || wallColors[0]);
-    roomEl.style.setProperty('--floor', roomData.floor || floorColors[0]);
+    drawRoomShell();
     roomEl.classList.toggle('readonly', !canEdit);
-    roomEl.classList.toggle('light-off', !roomData.lightOn);
+    $('roomFrame').classList.toggle('light-off', !roomData.lightOn);
 
     $('lightBtn').textContent = roomData.lightOn ? '💡 방 불빛: 켜짐' : '🌙 방 불빛: 꺼짐';
 
@@ -456,23 +397,17 @@
       cell.innerHTML = '';
       const item = itemAtCell(items, idx);
       if (item) {
-        const [w, h] = furnitureSize(item.type, item.rotation || 0);
-        const isAnchor = Number(item.pos) === idx;
         cell.classList.add('occupied');
-        if (canEdit && item === selectedTile) cell.classList.add('selected');
-        if (!isAnchor) return;
-        cell.classList.add('anchor'); // 옆 칸 바닥이 큰 가구를 덮지 않게
-        const c = document.createElement('canvas');
-        c.width = 16;
-        c.height = 16;
-        c.className = 'furn-sprite';
+        if (Number(item.pos) !== idx) return;
+        const [w, h] = furnitureSize(item.type, item.rotation || 0);
+        const { canvas: c, rise } = getSprite(item.type, item.rotation || 0);
+        c.className = 'furn-sprite' + (canEdit && item === selectedTile ? ' selected' : '');
         c.style.position = 'absolute';
         c.style.left = '0';
-        c.style.top = '0';
+        c.style.top = `${-rise / 16 * 100}%`;
         c.style.width = `${w * 100}%`;
-        c.style.height = `${h * 100}%`;
-        c.style.zIndex = '2';
-        drawCanvas(c.getContext('2d'), getSprite(item.type, item.rotation || 0));
+        c.style.height = `${(h + rise / 16) * 100}%`;
+        c.style.zIndex = ROOM_ART.isFlat(item.type) ? 1 : 10 + (Math.floor(idx / 16) + h) * 10 - 1;
         cell.append(c);
       }
     });
@@ -645,6 +580,13 @@
     selectedTile = null;
     renderRoom();
     markDirty();
+  });
+
+  // 뒷벽의 문을 누르면 월드로
+  $('roomBack').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 256;
+    if (x < ROOM_ART.DOOR_X - 2 || x > ROOM_ART.DOOR_X + 32) return;
+    if (!dirty || confirm('저장하지 않은 변경사항이 있어요. 그냥 나갈까요?')) location.href = 'game.html';
   });
 
   const moveKeys = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };

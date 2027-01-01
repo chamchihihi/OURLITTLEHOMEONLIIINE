@@ -224,6 +224,7 @@
       say: state.say ? String(state.say).slice(0, 100) : '',
       sayAt: Number(state.sayAt || 0),
       location: state.location ? String(state.location).slice(0, 40) : '',
+      ride: state.ride ? String(state.ride).slice(0, 40) : '', // 차에 초대한 친구들 또는 초대에 대한 대답
     };
 
     // 직전 전송과 완전히 동일하면 쓰기 생략
@@ -235,6 +236,7 @@
       lastPlayerPayload.season === payload.season &&
       lastPlayerPayload.say === payload.say &&
       lastPlayerPayload.sayAt === payload.sayAt &&
+      lastPlayerPayload.ride === payload.ride &&
       lastPlayerPayload.location === payload.location) {
       return;
     }
@@ -519,6 +521,20 @@
     await carRef(residentId, slot).remove();
   }
 
+  // ===== 오목 대결 (duels/신청한 사람) =====
+  function watchDuels(cb, onError) {
+    const { db: d } = ensureInit();
+    const ref = d.ref('duels');
+    const handler = snap => cb(snap.val() || {});
+    ref.on('value', handler, err => { if (onError) onError(err); });
+    return () => ref.off('value', handler);
+  }
+
+  function setDuel(hostId, duel) {
+    const { db: d } = ensureInit();
+    return duel ? d.ref(`duels/${hostId}`).set(duel) : d.ref(`duels/${hostId}`).remove();
+  }
+
   // ===== 친구 방 방문 요청 / 수락 / 거절 + 방 안 대화 =====
   function sendVisitRequest(hostId, guestResident) {
     const { db: d } = ensureInit();
@@ -665,6 +681,8 @@
     watchCars,
     saveCar,
     deleteCar,
+    watchDuels,
+    setDuel,
     sendVisitRequest,
     cancelVisitRequest,
     respondVisitRequest,

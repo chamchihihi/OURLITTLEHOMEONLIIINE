@@ -268,21 +268,21 @@
   let fade = 0;
   let spot = null;              // 지금 쓸 수 있는 곳
   const baseLocation = () => area ? `villa:${area}` : '';
-  // 위치 칸에 차 정보를 함께 담음: '|slot1' 운전 중, '|slot1,x,y,dir' 세워 둠
-  const myLocation = () => baseLocation() + (!myCar ? '' : myCar.drive ? `|${myCar.slot}` : `|${myCar.slot},${Math.round(myCar.x)},${Math.round(myCar.y)},${myCar.dir}`);
-  const locationName = loc => loc === 'drive' ? '드라이브 중' : loc && loc.startsWith('room:') ? `${loc.slice(5)}번 방` : villaAreaOf(loc) ? villaAreaName(villaAreaOf(loc)) : '메인 월드';
+  // 위치 칸에 차 정보를 함께 담음: '|slot1' 운전 중, '|slot1,fly' 비행 중, '|slot1,x,y,dir' 세워 둠
+  const myLocation = () => (riding ? `ride:${riding.host}:${riding.seat}` : baseLocation()) + (!myCar ? '' : myCar.drive ? `|${myCar.slot}${myCar.fly ? ',fly' : ''}` : `|${myCar.slot},${Math.round(myCar.x)},${Math.round(myCar.y)},${myCar.dir}`);
+  const locationName = loc => loc === 'drive' ? '드라이브 중' : loc === 'fly' ? '비행 중' : loc === 'ride' ? '친구 차 타는 중' : loc === 'arcade' ? '게임 중' : loc && loc.startsWith('room:') ? `${loc.slice(5)}번 방` : villaAreaOf(loc) ? villaAreaName(villaAreaOf(loc)) : '메인 월드';
   const doorOf = b => ({ x: b.x * T + 112, y: (b.y + b.h) * T });
   const WORLD_SPOTS = BUILDINGS.map(b => {
     const d = doorOf(b);
     return { type: 'enter', b, rect: [d.x - 22, d.y - 34, 44, 34], stand: [d.x - 18, d.y, d.x + 18, d.y + 20], label: b.isLounge ? '라운지 들어가기' : `${b.name} 들어가기` };
   });
-  const spotsHere = () => area ? villaHotspots(area) : carSpots().concat(WORLD_SPOTS);
+  const spotsHere = () => riding ? [{ type: 'getoff', rect: [0, 0, 0, 0], stand: [me.x, me.y, me.x, me.y], label: '차에서 내리기' }] : area ? villaHotspots(area) : carSpots().concat(WORLD_SPOTS);
   const sameArea = rp => rp.base === baseLocation();
 
   // ---- 자동차 (js/cars.js) · 부르기, 타기, 운전 ----
   const CAR_SPEED = 115;
   const CAR_LOTS = [{ name: 'C동', x: 48 }, { name: '라운지', x: 480 }]; // 주차장 8칸씩 (js/villa.js의 그림과 같은 자리)
-  let myCar = null;             // { slot, x, y, dir, drive }
+  let myCar = null;             // { slot, x, y, dir, drive, fly }
   let carSpeed = 0;
   const carData = {};           // residentId -> 저장된 자동차들 (undefined: 아직 못 받음)
   const carSprites = {};
@@ -290,6 +290,8 @@
 
   function parseLocation(loc) {
     const [base, c] = String(loc || '').split('|');
+    const f = /^(slot[1-3]),fly$/.exec(c || '');
+    if (f) return { base, car: { slot: f[1], drive: true, fly: true } };
     const k = /^(slot[1-3])(?:,(\d{1,3}),(\d{1,3}),(up|down|left|right))?$/.exec(c || '');
     return { base, car: k ? { slot: k[1], drive: !k[2], x: Number(k[2]), y: Number(k[3]), dir: k[4] } : null };
   }
@@ -321,11 +323,20 @@
   }
   // 운전 중이고 차 그림도 받아 둔 경우에만 사람 대신 차를 그림
   const ridingCar = e => { const c = e === me ? myCar : e.car; return c && c.drive && carOf(e.spec.id, c.slot) ? c : null; };
-  function drawCarAt(id, slot, x, y, dir, moving) {
+  function drawCarAt(id, slot, x, y, dir, moving, lift = 0) {
     const s = carSprite(id, slot, dir, moving ? Math.floor(time * 12) % 2 : 0), w = s.width;
-    ctx.fillStyle = 'rgba(20,16,24,.28)';
-    ctx.fillRect(Math.round(x - w / 2) + 1, Math.round(y) - 2, w - 2, 3);
-    ctx.drawImage(s, Math.round(x - w / 2), Math.round(y) - 19);
+    const thin = Math.round(Math.min(4, lift / 8));
+    ctx.fillStyle = lift > 2 ? 'rgba(20,16,24,.2)' : 'rgba(20,16,24,.28)';
+    ctx.fillRect(Math.round(x - w / 2) + 1 + thin, Math.round(y) - 2, w - 2 - thin * 2, 3);
+    if (lift > 2) {
+      // 바퀴 밑 추진 불꽃
+      const wide = dir === 'left' || dir === 'right' ? 9 : 6, top = Math.round(y - lift) - 1;
+      [-wide, wide].forEach((ox, i) => {
+        const len = 4 + Math.floor(time * 14 + i) % 3;
+        [['#7fd4ff', 4, len], ['#ffffff', 2, len - 2]].forEach(([col, fw, fh]) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x + ox) - fw / 2, top, fw, fh); });
+      });
+    }
+    ctx.drawImage(s, Math.round(x - w / 2), Math.round(y - lift) - 19);
   }
   // 세워 둔 차: 주인이 건물 안에 있어도 단지에 보임
   function parkedCars() {
@@ -338,7 +349,7 @@
     ctx.globalCompositeOperation = 'lighter';
     list.forEach(e => {
       const c = ridingCar(e); if (!c) return;
-      const x = e.x - cx, y = e.y - cy - 8, [dx, dy] = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] }[e.dir];
+      const x = e.x - cx, y = e.y - cy - 8 - liftOf(e), [dx, dy] = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] }[e.dir];
       const color = CAR_PARTS.light[normalizeCar(carOf(e.spec.id, c.slot)).light].color, n = dx ? 15 : 8;
       const gr = ctx.createLinearGradient(x + dx * n, y + dy * n, x + dx * 60, y + dy * 60);
       gr.addColorStop(0, color + '77'); gr.addColorStop(1, color + '00');
@@ -359,10 +370,152 @@
     if (carAllowed(nx, me.y)) me.x = nx;
     if (carAllowed(me.x, ny)) me.y = ny;
   }
+  // ---- 비행 (차체에 fly가 있는 차만) · 공중에서는 어디든 지나가고, 착륙은 찻길과 주차장에만 ----
+  const FLY_SPEED = 150, FLY_HEIGHT = 34;
+  let landing = null;           // 착륙할 자리로 가는 중
+  const canFly = slot => { const c = carOf(me.spec.id, slot); return !!c && !!CAR_BODIES[normalizeCar(c).body].fly; };
+  const isFlying = () => !!(myCar && myCar.drive && myCar.fly);
+  const roadPoint = (x, y) => carAllowed(x, y) ? { x, y } : { x: Math.max(16, Math.min(MW * T - 16, x)), y: Math.max(217, Math.min(253, y)) };
+  // 땅에서 떠 있는 높이. 이륙과 착륙은 부드럽게 이어짐
+  const liftOf = e => { const a = e.alt || 0; return a ? FLY_HEIGHT * a * a * (3 - 2 * a) + (a === 1 ? Math.sin(time * 2.5 + Number(e.spec.id)) * 1.5 : 0) : 0; };
+  function updateLift(e, c, dt) {
+    const up = !!(c && c.drive && c.fly), a = e.alt || 0;
+    e.alt = up ? Math.min(1, a + dt * 1.5) : Math.max(0, a - dt * 1.5);
+    if (!c || !c.drive) e.alt = 0;
+  }
+  function flyMove(dx, dy, dt) {
+    carSpeed = Math.min(FLY_SPEED, carSpeed + 220 * dt);
+    const n = Math.hypot(dx, dy), step = landing ? Math.min(n, carSpeed * dt) : carSpeed * dt;
+    me.x = Math.max(16, Math.min(MW * T - 16, me.x + dx / n * step));
+    me.y = Math.max(60, Math.min(MH * T - 6, me.y + dy / n * step));
+  }
+  function takeOff() {
+    if (!myCar || !myCar.drive || myCar.fly || !canFly(myCar.slot)) return;
+    landing = null;
+    setMyCar({ slot: myCar.slot, drive: true, fly: true });
+    OLHFirebase.updatePresenceLocation(me.spec.id, 'fly');
+  }
+  function touchDown() {
+    landing = null; carSpeed = 0;
+    setMyCar({ slot: myCar.slot, drive: true });
+    OLHFirebase.updatePresenceLocation(me.spec.id, 'drive');
+  }
+  // ---- 친구 태우기 · 운전자가 초대하고 친구가 수락하면 함께 달림 ----
+  // 운전자의 ride 칸: 초대한 번호들 '16,19' / 친구의 위치 칸: 'ride:10:1' (10번 차의 1번 자리), 거절은 ride 칸에 'x10'
+  let riding = null;            // 내가 탄 친구 차 { host, seat }
+  let rideReply = '';
+  let inviteSig = '', rideSig = '';
+  const invites = new Map();    // 내가 초대한 친구 id -> { at, aboard }
+  const rideField = () => myCar && myCar.drive ? [...invites.keys()].join(',') : rideReply;
+  const callsMe = h => !!(h && h.ride) && h.ride.split(',').includes(me.spec.id);
+  const isDriver = h => !!(h && h.base === '' && h.car && h.car.drive && isResidentOnline(h.spec.id));
+  const seatOf = e => {
+    if (e === me) return riding;
+    const k = /^ride:(\d\d):(\d)$/.exec(e.base || '');
+    return k ? { host: k[1], seat: Number(k[2]) } : null;
+  };
+  const ridersOf = id => [me, ...Object.values(remotePlayers)].filter(e => { const s = seatOf(e); return s && s.host === id && (e === me || isResidentOnline(e.spec.id)); }).sort((a, b) => seatOf(a).seat - seatOf(b).seat);
+  const bodyOf = (id, slot) => CAR_BODIES[normalizeCar(carOf(id, slot)).body];
+  const nameOf = id => `${id}번 ${getResidentById(id).name}`;
+  function freeSeat(host) {
+    const h = remotePlayers[host], used = ridersOf(host).filter(e => e !== me).map(e => seatOf(e).seat);
+    return Array.from({ length: bodyOf(host, h.car.slot).seats }, (_, i) => i + 1).find(s => !used.includes(s)) || 0;
+  }
+  const nearFriends = () => Object.values(remotePlayers).filter(rp => isResidentOnline(rp.spec.id) && rp.base === '' && !(rp.car && rp.car.drive) && Math.hypot(rp.x - me.x, rp.y - me.y) <= 110);
+  const inviters = () => riding ? [] : Object.values(remotePlayers).filter(h => isDriver(h) && callsMe(h) && rideReply !== 'x' + h.spec.id);
+
+  function inviteRider(id) { invites.set(id, { at: Date.now(), aboard: false }); syncMe(); }
+  function dropRider(id) { invites.delete(id); syncMe(); }
+  function getIn(host) {
+    const h = remotePlayers[host];
+    if (area) { OLHShop.toast('건물 밖으로 나가면 탈 수 있어요.'); return; }
+    if (isFlying()) { OLHShop.toast('먼저 내 차를 착륙시켜 주세요.'); return; }
+    if (!isDriver(h) || !callsMe(h) || !carOf(host, h.car.slot)) { OLHShop.toast('초대가 끝났어요.'); return; }
+    const seat = freeSeat(host);
+    if (!seat) { OLHShop.toast('자리가 꽉 찼어요.'); return; }
+    if (myCar && myCar.drive) leaveCar();
+    riding = { host, seat }; rideReply = '';
+    syncMe(); OLHFirebase.updatePresenceLocation(me.spec.id, 'ride');
+  }
+  function refuseRide(host) { rideReply = 'x' + host; syncMe(); }
+  function getOff(forced) {
+    const h = remotePlayers[riding.host];
+    if (!forced && h && h.car && h.car.fly) { OLHShop.toast('착륙한 다음에 내릴 수 있어요.'); return; }
+    const at = footBlocked(me.x, me.y) ? roadPoint(me.x, me.y) : { x: me.x, y: me.y };
+    const [ox, oy] = [[0, 10], [-22, 0], [22, 0], [0, -14]].find(([a, b]) => !footBlocked(at.x + a, at.y + b)) || [0, 0];
+    rideReply = 'x' + riding.host; riding = null; // 운전자가 목록에서 뺄 때까지 초대 알림이 다시 뜨지 않게
+    me.x = at.x + ox; me.y = at.y + oy; me.dir = 'down';
+    syncMe(); OLHFirebase.updatePresenceLocation(me.spec.id, 'world');
+  }
+  function rideTick() {
+    // 운전자: 초대한 친구가 탔는지, 거절했는지 확인
+    if (invites.size) {
+      let changed = false;
+      if (!(myCar && myCar.drive)) { invites.clear(); changed = true; }
+      invites.forEach((v, id) => {
+        const rp = remotePlayers[id], s = rp && isResidentOnline(id) && seatOf(rp), on = !!s && s.host === me.spec.id;
+        const end = text => { invites.delete(id); changed = true; OLHShop.toast(text); };
+        if (on) { if (!v.aboard) { v.aboard = true; OLHShop.toast(`${nameOf(id)}님이 탔어요!`); } }
+        else if (v.aboard) end(`${nameOf(id)}님이 내렸어요.`);
+        else if (rp && rp.ride === 'x' + me.spec.id && Date.now() - v.at > 1500) end(`${nameOf(id)}님이 다음에 탄대요.`);
+        else if (Date.now() - v.at > 30000) end(`${nameOf(id)}님이 대답하지 않았어요.`);
+      });
+      if (changed) syncMe();
+    }
+    // 친구: 운전자 자리를 따라감. 운전이 끝나면 같이 내림
+    if (riding) {
+      const h = remotePlayers[riding.host];
+      if (h) { me.x = h.x; me.y = h.y; me.dir = h.dir; }
+      if (!isDriver(h) || !callsMe(h)) { getOff(true); OLHShop.toast('차에서 내렸어요.'); }
+      else if (ridersOf(riding.host).some(e => e !== me && seatOf(e).seat === riding.seat && e.spec.id < me.spec.id)) {
+        riding.seat = freeSeat(riding.host);
+        if (riding.seat) syncMe(); else getOff(true);
+      }
+    } else if (rideReply && !callsMe(remotePlayers[rideReply.slice(1)])) { rideReply = ''; syncMe(); }
+    const sig = inviters().map(h => h.spec.id).join() + '/' + Object.keys(duels).filter(h => isResidentOnline(h) && OLHFirebase.serverNow() - duels[h].at < 180000).join();
+    if (sig !== inviteSig) { inviteSig = sig; renderVisitToasts(); }
+    if (!$('loungeModal').hidden && $('loungeTitle').textContent === '친구 태우기' && rideSig !== rideListSig()) openRideModal();
+  }
+  const rideListSig = () => [nearFriends().map(f => f.spec.id), [...invites].map(([id, v]) => id + v.aboard), !!(myCar && myCar.drive)].join('/');
+  function openRideModal() {
+    if (!myCar || !myCar.drive || !carOf(me.spec.id, myCar.slot)) { $('loungeModal').hidden = true; return; }
+    rideSig = rideListSig();
+    const body = bodyOf(me.spec.id, myCar.slot), full = invites.size >= body.seats;
+    const button = (text, fn, off) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.disabled = !!off; b.onclick = () => { fn(); openRideModal(); }; return b; };
+    const p = document.createElement('p'); p.className = 'modal-sub';
+    const ids = [...new Set([...invites.keys(), ...nearFriends().map(f => f.spec.id)])];
+    p.textContent = `${body.name}에는 ${body.seats}명까지 태울 수 있어요.${body.bed ? ' 둘째부터는 짐칸에 타요.' : ''} ${ids.length ? '' : '지금은 근처에 친구가 없어요. 친구 가까이로 가 보세요.'}`;
+    openLounge('친구 태우기', p, ...ids.map(id => {
+      const row = document.createElement('div'), name = document.createElement('b'), v = invites.get(id);
+      row.className = 'car-row'; name.textContent = nameOf(id) + (v ? v.aboard ? ' · 타는 중' : ' · 대답 기다리는 중' : '');
+      row.append(name, v ? button(v.aboard ? '내려주기' : '취소', () => dropRider(id), v.aboard && myCar.fly) : button('초대하기', () => inviteRider(id), full));
+      return row;
+    }));
+  }
+  // 차 안의 얼굴과 픽업 짐칸에 탄 친구
+  function drawRiders(part, e, slot, x, y, dir, lift) {
+    const list = ridersOf(e.spec.id), body = bodyOf(e.spec.id, slot), left = Math.round(x - (dir === 'left' || dir === 'right' ? 16 : 10)), top = Math.round(y - lift) - 19;
+    if (part === 'heads') {
+      const spots = carHeadSpots(carOf(e.spec.id, slot), dir);
+      [e, ...list.filter(r => !(body.bed && seatOf(r).seat > 1))].forEach((r, i) => {
+        if (!spots[i]) return;
+        const [hx, hy] = spots[i];
+        ctx.fillStyle = r.spec.hair; ctx.fillRect(left + hx, top + hy, 4, 3);
+        ctx.fillStyle = r.spec.skin; if (dir !== 'up') ctx.fillRect(left + hx + (dir === 'right' ? 1 : dir === 'left' ? 0 : 1), top + hy + 1, dir === 'down' ? 2 : 3, 2);
+      });
+      return;
+    }
+    if (!body.bed || (part === 'bedFront') !== (dir === 'up')) return;
+    const back = { right: [-15, -5], left: [15, 5], down: [-6, 6], up: [-6, 6] }[dir];
+    ctx.save();
+    if (dir === 'up') { ctx.beginPath(); ctx.rect(left - 10, top - 20, 40, 31); ctx.clip(); } // 뒷문 아래는 가려짐
+    list.filter(r => seatOf(r).seat > 1).forEach(r => drawChar(ctx, r.spec, x + back[seatOf(r).seat - 2], y - lift - (dir === 'down' ? 12 : 9), dir, false, time, r === me ? GAME.season : r.season));
+    ctx.restore();
+  }
   function syncMe() {
     OLHFirebase.pushMyPlayer(me.spec.id, {
       x: me.x, y: me.y, dir: me.dir, moving: false,
-      season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+      season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
     }, true);
   }
   function setMyCar(next) { myCar = next; syncMe(); }
@@ -381,8 +534,11 @@
     if (!carAllowed(me.x, me.y)) { me.x = Math.max(16, Math.min(MW * T - 16, me.x)); me.y = 236; }
     setMyCar({ slot: myCar.slot, drive: true });
     OLHFirebase.updatePresenceLocation(me.spec.id, 'drive');
+    if (canFly(myCar.slot)) OLHShop.toast('이 차는 날 수 있어요! F 키나 "날기" 버튼을 눌러 보세요.');
   }
   function leaveCar() {
+    if (isFlying()) Object.assign(me, roadPoint(me.x, me.y));
+    landing = null;
     const x = me.x, y = me.y;
     const [ox, oy] = [[0, 10], [22, 0], [-22, 0], [0, -14]].find(([a, b]) => !footBlocked(x + a, y + b)) || [0, 0];
     const parked = { slot: myCar.slot, x, y, dir: me.dir, drive: false };
@@ -393,6 +549,9 @@
   function carSpots() {
     if (!myCar) return [];
     const at = myCar.drive ? me : myCar, near = myCar.drive ? [0, 0, 0, 0] : [-28, -28, 28, 22];
+    if (isFlying()) {
+      return [{ type: 'land', rect: [me.x - 16, me.y - 19 - liftOf(me), 32, 20], stand: [me.x, me.y, me.x, me.y], label: landing ? '착륙하는 중' : '착륙하기' }];
+    }
     return [{
       type: myCar.drive ? 'leave' : 'ride', rect: [at.x - 16, at.y - 19, 32, 20],
       stand: [at.x + near[0], at.y + near[1], at.x + near[2], at.y + near[3]],
@@ -403,7 +562,7 @@
   function openCarModal() {
     const id = me.spec.id, body = $('carBody'), cars = ['slot1', 'slot2', 'slot3'].filter(s => carOf(id, s));
     const p = document.createElement('p'); p.className = 'modal-sub';
-    p.textContent = carData[id] === undefined ? '차고를 여는 중이에요.' : cars.length ? '부르면 가까운 주차장에 차가 나타나요. 찻길과 주차장에서 달릴 수 있어요.' : '아직 만든 차가 없어요. 제작실에서 먼저 만들어 주세요.';
+    p.textContent = carData[id] === undefined ? '차고를 여는 중이에요.' : cars.length ? '부르면 가까운 주차장에 차가 나타나요. 찻길과 주차장에서 달릴 수 있어요. 테슬라 로드스터는 하늘도 날아요.' : '아직 만든 차가 없어요. 제작실에서 먼저 만들어 주세요.';
     const button = (text, fn, off) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.disabled = !!off; b.onclick = fn; return b; };
     const rows = cars.map(slot => {
       const row = document.createElement('div'), name = document.createElement('b'), out = myCar && myCar.slot === slot;
@@ -423,7 +582,7 @@
     if (!me) return;
     try {
       if (!myCar) sessionStorage.removeItem('olh_car');
-      else sessionStorage.setItem('olh_car', JSON.stringify({ id: me.spec.id, slot: myCar.slot, x: myCar.drive ? me.x : myCar.x, y: myCar.drive ? me.y : myCar.y, dir: myCar.drive ? me.dir : myCar.dir }));
+      else sessionStorage.setItem('olh_car', JSON.stringify({ id: me.spec.id, slot: myCar.slot, ...(myCar.drive ? roadPoint(me.x, me.y) : { x: myCar.x, y: myCar.y }), dir: myCar.drive ? me.dir : myCar.dir }));
     } catch {}
   });
 
@@ -434,7 +593,7 @@
     $('areaBadge').hidden = !area;
     OLHFirebase.pushMyPlayer(me.spec.id, {
       x: me.x, y: me.y, dir: me.dir, moving: false,
-      season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+      season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
     }, true);
     OLHFirebase.updatePresenceLocation(me.spec.id, area ? baseLocation() : 'world');
   }
@@ -479,6 +638,8 @@
       if (me.x >= s.stand[0] && me.x <= s.stand[2] && me.y >= s.stand[1] && me.y <= s.stand[3]) enterCar();
     }
     if (s.type === 'leave') leaveCar();
+    if (s.type === 'getoff') getOff();
+    if (s.type === 'land' && !landing) landing = roadPoint(me.x, me.y);
     if (s.type === 'exit') { const d = doorOf(villaAreaBuilding(area)); goArea('', d.x, d.y + 10, 'down'); }
     if (s.type === 'lift') openFloorModal();
     if (s.type === 'stairs') goFloor(s.to, 'stairs');
@@ -488,7 +649,7 @@
     if (s.type === 'play') openInstrument(s.kind);
     if (s.type === 'arcade') {
       try { sessionStorage.setItem('olh_return', JSON.stringify({ area, x: s.rect[0] + 13, y: 92 })); } catch {}
-      location.href = 'arcade.html';
+      location.href = s.page;
     }
     if (s.type === 'mail') { switchChatTab('dm'); document.querySelector('.tabs [data-tab="chat"]').click(); }
     if (s.type === 'door') {
@@ -504,7 +665,7 @@
     me.say = text; me.sayAt = OLHFirebase.serverNow();
     OLHFirebase.pushMyPlayer(me.spec.id, {
       x: me.x, y: me.y, dir: me.dir, moving: me.moving,
-      season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+      season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
     }, true);
   }
   function openLounge(title, ...body) { $('loungeTitle').textContent = title; $('loungeBody').replaceChildren(...body); $('loungeModal').hidden = false; }
@@ -577,12 +738,27 @@
     btn.hidden = !spot;
     btn.classList.toggle('top', me.y - camY > 115); // 캐릭터를 가리지 않게
     if (btn.dataset.text !== text) { btn.dataset.text = text; btn.textContent = text; }
+    const fly = $('flyBtn');
+    fly.hidden = !(myCar && myCar.drive && !myCar.fly && canFly(myCar.slot));
+    fly.classList.toggle('top', btn.classList.contains('top'));
+    $('rideBtn').hidden = !(myCar && myCar.drive && !myCar.fly && carOf(me.spec.id, myCar.slot));
+    $('rideBtn').classList.toggle('top', btn.classList.contains('top'));
   }
   addEventListener('keydown', e => {
     const tag = e.target && e.target.tagName;
     if (!me || !spot || e.repeat || e.ctrlKey || e.metaKey || e.altKey || modalOpen() || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(tag)) return;
     if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); useSpot(spot); }
   });
+  addEventListener('keydown', e => {
+    if (!me || e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+    if (isFlying()) useSpot(spot); else takeOff();
+  });
+  addEventListener('keydown', e => {
+    if (!me || $('rideBtn').hidden || e.code !== 'KeyR' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || modalOpen() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
+    openRideModal();
+  });
+  $('rideBtn').addEventListener('click', () => { openRideModal(); $('rideBtn').blur(); });
+  $('flyBtn').addEventListener('click', () => { takeOff(); $('flyBtn').blur(); });
   $('actBtn').addEventListener('click', () => { useSpot(spot); $('actBtn').blur(); });
 
   function renderInterior() {
@@ -708,28 +884,31 @@
     time += dt;
 
     if (me) {
-      const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      const dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      if (landing && (!isFlying() || Math.hypot(landing.x - me.x, landing.y - me.y) < 0.5)) { if (isFlying()) touchDown(); landing = null; }
+      const dx = landing ? landing.x - me.x : riding ? 0 : (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const dy = landing ? landing.y - me.y : riding ? 0 : (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      updateLift(me, myCar, dt);
       me.moving = !!(dx || dy);
       if (me.moving) {
         const n = Math.hypot(dx, dy), driving = myCar && myCar.drive;
-        if (driving) driveMove(dx, dy, dt);
+        if (isFlying()) flyMove(dx, dy, dt);
+        else if (driving) driveMove(dx, dy, dt);
         else tryMove(me, (dx / n) * GAME.SPEED * dt, (dy / n) * GAME.SPEED * dt);
-        me.dir = driving && dx ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : dy < 0 ? 'up' : dx > 0 ? 'right' : 'left';
+        me.dir = driving && Math.abs(dx) > 0.5 ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : dy < 0 ? 'up' : dx > 0 ? 'right' : 'left';
         // 현관은 걸어서 바로 드나듦
         updateSpot();
         if (spot && spot.type === 'enter' && dy < 0 && me.y < spot.stand[1] + 5) useSpot(spot);
         else if (spot && spot.type === 'exit' && dy > 0 && me.y > VILLA_IN.H - 5) useSpot(spot);
         OLHFirebase.pushMyPlayer(me.spec.id, {
           x: me.x, y: me.y, dir: me.dir, moving: true,
-          season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+          season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
         });
       } else if (wasMoving) {
         carSpeed = 0;
         // 멈춘 순간 즉시 1회 동기화
         OLHFirebase.pushMyPlayer(me.spec.id, {
           x: me.x, y: me.y, dir: me.dir, moving: false,
-          season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+          season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
         }, true);
       }
       wasMoving = me.moving;
@@ -747,6 +926,7 @@
           rp.y += (rp.ty - rp.y) * factor;
         }
         rp.renderMoving = rp.moving || dist > 1.2;
+        updateLift(rp, rp.car, dt);
       });
 
       // 선택적 오프라인 NPC 미리보기
@@ -778,6 +958,7 @@
         });
       }
 
+      rideTick();
       updateSpot();
       if (area) renderInterior(); else renderWorld();
       if (fade > 0) { ctx.fillStyle = `rgba(20,14,10,${fade})`; ctx.fillRect(0, 0, GAME.W, GAME.H); fade -= dt * 3; }
@@ -800,12 +981,12 @@
     ctx.drawImage(groundLayer, -cx, -cy);
 
     // 렌더링 대상 수집: 본인 + 실제 접속 중인 온라인 플레이어 + (켜져 있을 때만) 오프라인 NPC
-    const drawList = [{ entity: me, kind: 'me' }];
+    const drawList = riding ? [] : [{ entity: me, kind: 'me' }];
 
     Object.values(remotePlayers).forEach(rp => {
       if (isResidentOnline(rp.spec.id) && sameArea(rp)) {
         drawList.push({ entity: rp, kind: 'remote' });
-      } else {
+      } else if (!(seatOf(rp) && isResidentOnline(rp.spec.id) && isDriver(seatOf(rp).host === me.spec.id ? { ...me, base: area ? 'in' : '', car: myCar } : remotePlayers[seatOf(rp).host]))) {
         removeLabelEls(rp);
       }
     });
@@ -820,7 +1001,7 @@
       Object.values(offlineNpcs).forEach(npc => removeLabelEls(npc));
     }
 
-    drawList.forEach(d => { d.y = d.entity.y; });
+    drawList.forEach(d => { d.y = d.entity.y + (d.entity.alt > 0.1 ? 10000 : 0); }); // 나는 차는 맨 위에
     const walkers = drawList.slice();
     parkedCars().forEach(c => drawList.push({ y: c.y, draw: () => {
       drawCarAt(c.id, c.slot, c.x - cx, c.y - cy, c.dir, false);
@@ -833,7 +1014,7 @@
     VILLA_PROPS.forEach(p => drawList.push({ y: villaPropFootY(p), draw: () => drawProp(p, cx, cy, night) }));
     plaza.items.forEach(it => drawList.push({ y: PLAZA_ITEMS[it.type].flat ? -1 : plazaFootY(it), draw: () => drawPlazaDecor(it, cx, cy, night) }));
     const coins = activeCoins();
-    pickCoins(coins);
+    if (!isFlying() && !(riding && liftOf(remotePlayers[riding.host]))) pickCoins(coins);
     coins.forEach(c => drawList.push({ y: c.y, draw: () => drawCoin(ctx, c.x - cx, c.y - cy + Math.round(Math.sin(time * 3 + c.i)), time + c.i) }));
     drawList.sort((a, b) => a.y - b.y);
 
@@ -843,8 +1024,13 @@
       const sy = entity.y - camY;
       const ride = kind !== 'npc' && ridingCar(entity);
       if (ride) {
-        drawCarAt(entity.spec.id, ride.slot, sx, sy, entity.dir, kind === 'remote' ? entity.renderMoving : entity.moving);
-        placeLabels(entity, sx, sy, kind);
+        const lift = liftOf(entity);
+        drawRiders('bedBack', entity, ride.slot, sx, sy, entity.dir, lift);
+        drawCarAt(entity.spec.id, ride.slot, sx, sy, entity.dir, !lift && (kind === 'remote' ? entity.renderMoving : entity.moving), lift);
+        placeLabels(entity, sx, sy - lift + (lift > 2 ? 6 : 0), kind); // 불꽃이 이름표에 가리지 않게
+        drawRiders('heads', entity, ride.slot, sx, sy, entity.dir, lift);
+        drawRiders('bedFront', entity, ride.slot, sx, sy, entity.dir, lift);
+        ridersOf(entity.spec.id).forEach((r, i) => placeLabels(r, sx, sy - lift + (lift > 2 ? 6 : 0) + Math.max(7, 14 / S) * (i + 1), r === me ? 'me' : 'remote'));
         return;
       }
       ctx.save();
@@ -885,7 +1071,7 @@
       });
     }
     for (const p of candidates) {
-      if (Math.abs(wx - p.x) <= (p.car && ridingCar(p) ? 16 : 9) && wy >= p.y - 22 && wy <= p.y + 4) {
+      if (Math.abs(wx - p.x) <= (p.car && ridingCar(p) ? 16 : 9) && wy >= p.y - 22 - liftOf(p) && wy <= p.y + 4 - liftOf(p)) {
         return p.spec.id;
       }
     }
@@ -1187,7 +1373,60 @@
     });
   }
 
+  // ---- 상단 펼침 메뉴 ----
+  const menus = [...document.querySelectorAll('.menu')];
+  const showMenu = open => menus.forEach(m => {
+    const on = m === open;
+    m.querySelector('.menu-list').hidden = !on; m.firstElementChild.setAttribute('aria-expanded', on);
+  });
+  menus.forEach(m => m.firstElementChild.addEventListener('click', () => showMenu(m.querySelector('.menu-list').hidden ? m : null)));
+  document.addEventListener('click', e => { if (!e.target.closest('.menu') || e.target.closest('.menu-list')) showMenu(null); });
+  document.addEventListener('keydown', e => {
+    const m = e.key === 'Escape' && menus.find(x => !x.querySelector('.menu-list').hidden);
+    if (m) { showMenu(null); m.firstElementChild.focus(); }
+  });
+
+  // ---- 접속 중 안내 · 오래 걸리면 이유와 다시 시도 버튼을 보여 줌 ----
+  let entered = false, offTimer = 0;
+  const loading = (text, hint, retry) => { if (entered) return; $('loadingText').textContent = text; $('loadingHint').textContent = hint; $('loadingRetry').hidden = !retry; };
+  $('loadingRetry').onclick = () => location.reload();
+  const slowTimers = [
+    setTimeout(() => loading('조금만 더 기다려 주세요', '인터넷이 느려서 평소보다 오래 걸리고 있어요. 멈춘 게 아니에요!'), 7000),
+    setTimeout(() => loading('아직 연결하지 못했어요', '와이파이나 데이터가 켜져 있는지 확인하고 다시 시도해 주세요.', true), 20000),
+  ];
+  function onConnection(ok) {
+    clearTimeout(offTimer);
+    if (ok) {
+      $('reconnect').hidden = true;
+      if (entered) return;
+      entered = true; slowTimers.forEach(clearTimeout); $('loading').hidden = true;
+      let seen = true;
+      try { seen = localStorage.getItem('olh_guide_' + me.spec.id) === '1'; } catch {}
+      if (!seen) openGuide();
+    } else if (entered) offTimer = setTimeout(() => { $('reconnect').hidden = false; }, 2500);
+  }
+
+  // ---- 첫 접속 가이드 (메뉴에서 다시 볼 수 있음) ----
+  function openGuide() {
+    const touch = matchMedia('(pointer: coarse)').matches || innerWidth <= 860, list = document.createElement('div'), go = document.createElement('button');
+    list.className = 'guide';
+    (touch
+      ? [[['▲ ◀ ▼ ▶'], '걷기', '화면 아래 방향 버튼을 누르고 있어요.'], [['노란 버튼'], '문, 엘리베이터, 차', '가까이 가면 화면에 노란 버튼이 나와요.'], [['톡 누르기'], '친구 만나기', '창문이나 친구를 누르면 프로필이 열려요.'], [['위쪽 버튼'], '꾸미기와 메뉴', '방, 창문, 자동차를 꾸밀 수 있어요.']]
+      : [[['W', 'A', 'S', 'D'], '걷기', '방향키로도 걸을 수 있어요.'], [['E'], '문, 엘리베이터, 차', '가까이 가면 노란 버튼이 나와요. 눌러도 돼요.'], [['클릭'], '친구 만나기', '창문이나 친구를 누르면 프로필이 열려요.'], [['위쪽 버튼'], '꾸미기와 메뉴', '방, 창문, 자동차를 꾸밀 수 있어요.']]
+    ).forEach(([ks, title, text]) => {
+      const row = document.createElement('div'), b = document.createElement('b'), d = document.createElement('span'), s = document.createElement('small');
+      b.append(...ks.map(k => { const e = document.createElement('kbd'); e.textContent = k; return e; }));
+      d.textContent = title; s.textContent = text; d.append(s); row.append(b, d); list.append(row);
+    });
+    go.type = 'button'; go.className = 'guide-start'; go.textContent = '알겠어요!';
+    go.onclick = () => { $('loungeModal').hidden = true; };
+    openLounge('우리 집에 온 걸 환영해요!', list, note('떨어진 코인을 주우면 상점에서 꾸미기 아이템을 살 수 있어요. 이 안내는 메뉴의 "조작법 보기"에서 다시 볼 수 있어요.'), go);
+    try { localStorage.setItem('olh_guide_' + me.spec.id, '1'); } catch {}
+  }
+  $('guideBtn').addEventListener('click', () => { if (me) openGuide(); });
+
   // ---- 방 방문 알림 토스트 ----
+  let duels = {};
   function renderVisitToasts() {
     const area = $('visitToastArea');
     area.innerHTML = '';
@@ -1214,6 +1453,23 @@
       acts.append(acc, rej);
       card.append(txt, acts);
       area.append(card);
+    });
+
+    // 차에 타라는 초대, 오목 대결 신청
+    const card = (text, ...buttons) => {
+      const box = document.createElement('div'), txt = document.createElement('div'), acts = document.createElement('div');
+      box.className = 'visit-toast'; txt.textContent = text; acts.className = 'visit-toast-actions';
+      acts.append(...buttons.map(([label, cls, fn]) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; return b; }));
+      box.append(txt, acts); area.append(box);
+    };
+    if (me) inviters().forEach(h => card(`🚗 ${nameOf(h.spec.id)}님이 차에 타래요!`, ['탈래요', 'btn-success', () => getIn(h.spec.id)], ['괜찮아요', 'btn-danger', () => refuseRide(h.spec.id)]));
+    if (me) Object.entries(duels).forEach(([host, d]) => {
+      if (!d || !getResidentById(host) || !getResidentById(d.guest)) return;
+      const go = () => { location.href = `omok.html?host=${host}`; };
+      if (d.state === 'wait' && d.guest === me.spec.id && isResidentOnline(host) && OLHFirebase.serverNow() - d.at < 180000) {
+        card(`⚫ ${nameOf(host)}님이 오목 대결을 신청했어요!`, ['대결하기 ↗', 'btn-success', go], ['거절', 'btn-danger', () => OLHFirebase.setDuel(host, null)]);
+      }
+      if (d.state === 'play' && (host === me.spec.id || d.guest === me.spec.id)) card(`⚫ ${nameOf(host === me.spec.id ? d.guest : host)}님과 오목을 두는 중이에요.`, ['이어서 하기 ↗', 'btn-success', go]);
     });
 
     // 2) 내가 요청해서 수락된 방문 알림
@@ -1494,7 +1750,7 @@
     if (me) {
       OLHFirebase.pushMyPlayer(me.spec.id, {
         x: me.x, y: me.y, dir: me.dir, moving: me.moving,
-        season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+        season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
       }, true);
     }
   });
@@ -1539,7 +1795,7 @@
       me.sayAt = OLHFirebase.serverNow();
       OLHFirebase.pushMyPlayer(me.spec.id, {
         x: me.x, y: me.y, dir: me.dir, moving: me.moving,
-        season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+        season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
       }, true);
     } catch (err) {
       alert(err.message || '채팅 전송에 실패했어요.');
@@ -1639,6 +1895,7 @@
   // ---- Firebase 인증 확인 및 실시간 구독 시작 ----
   function startOnlineWorld(resident, adminFlag) {
     isAdmin = !!adminFlag;
+    loading('단지에 들어가고 있어요', '친구들을 불러오는 중이에요.');
     $('adminBtn').hidden = !isAdmin;
     $('meBadge').textContent = `${resident.id}번 ${resident.name}${isAdmin ? ' · 관리자' : ''}`;
 
@@ -1674,11 +1931,12 @@
     // 1. 실시간 접속 상태 (onDisconnect + 자동 재연결)
     OLHFirebase.startPresence(resident.id, area ? baseLocation() : 'world', connected => {
       isConnected = connected;
+      onConnection(connected);
       updateConnectionStatusText();
       if (connected && me) {
         OLHFirebase.pushMyPlayer(me.spec.id, {
           x: me.x, y: me.y, dir: me.dir, moving: me.moving,
-          season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(),
+          season: GAME.season, say: me.say, sayAt: me.sayAt, location: myLocation(), ride: rideField(),
         }, true);
       }
     });
@@ -1708,6 +1966,7 @@
             season: p.season || 'winter',
             say: p.say || '',
             sayAt: Number(p.sayAt || 0),
+            ride: String(p.ride || ''),
           };
           applyLocation(remotePlayers[id], p.location);
         } else {
@@ -1719,6 +1978,7 @@
           rp.season = p.season || rp.season;
           rp.say = p.say || '';
           rp.sayAt = Number(p.sayAt || 0);
+          rp.ride = String(p.ride || '');
           applyLocation(rp, p.location);
         }
       });
@@ -1782,6 +2042,9 @@
       }));
     });
 
+    // 오목 대결 신청 구독 (새 보안 규칙 게시 전에는 알림이 오지 않음)
+    unsubscribers.push(OLHFirebase.watchDuels(d => { duels = d; renderVisitToasts(); }, () => {}));
+
     // 10. 월드 공지 & 공통 낮/밤 시간 설정 구독
     unsubscribers.push(OLHFirebase.watchWorldState(ws => {
       worldState = ws || {};
@@ -1807,6 +2070,7 @@
     });
   } catch (err) {
     $('status').textContent = '● Firebase 초기화 오류';
+    loading('게임을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.', true);
     alert(err.message);
   }
 

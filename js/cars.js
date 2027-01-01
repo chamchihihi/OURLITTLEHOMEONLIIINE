@@ -5,25 +5,30 @@ const CAR_VIEWS = { side: { w: 32, h: 20 }, front: { w: 20, h: 20 }, back: { w: 
 
 // rows: top번째 줄부터 [왼쪽 끝, 오른쪽 끝] / belt: 창문이 끝나는 줄 / pillars: 창문 기둥 x / wheels: 바퀴 왼쪽 x
 // front: 앞·뒤 모습의 { top 지붕 줄, belt 보닛 줄, roof 지붕 너비, body 차체 너비 }
+// seats: 운전자 말고 탈 수 있는 사람 수 / bed: 2번 자리부터 짐칸
 const CAR_BODIES = {
-  compact: { name: '해치백', top: 4, belt: 9, pillars: [14], wheels: [6, 20],
+  compact: { name: '해치백', seats: 3, top: 4, belt: 9, pillars: [14], wheels: [6, 20],
     rows: [[9, 19], [8, 21], [7, 22], [6, 23], [5, 24], [5, 27], [4, 28], [4, 28], [4, 28], [4, 28], [4, 28], [5, 27]],
     front: { top: 4, belt: 10, roof: 10, body: 14 } },
-  sedan: { name: '세단', top: 6, belt: 10, pillars: [15], wheels: [4, 21],
+  sedan: { name: '세단', seats: 3, top: 6, belt: 10, pillars: [15], wheels: [4, 21],
     rows: [[10, 19], [9, 21], [8, 22], [7, 23], [2, 28], [1, 29], [1, 30], [1, 30], [1, 30], [2, 29]],
     front: { top: 6, belt: 11, roof: 10, body: 16 } },
-  suv: { name: 'SUV', top: 3, belt: 8, pillars: [9, 16], wheels: [4, 21],
+  suv: { name: 'SUV', seats: 3, top: 3, belt: 8, pillars: [9, 16], wheels: [4, 21],
     rows: [[4, 20], [3, 21], [3, 22], [2, 23], [2, 24], [2, 29], [2, 30], [2, 30], [2, 30], [2, 30], [2, 30], [2, 30], [3, 29]],
     front: { top: 3, belt: 9, roof: 12, body: 16 } },
-  sports: { name: '스포츠카', top: 8, belt: 11, pillars: [14], wheels: [4, 22],
+  sports: { name: '스포츠카', seats: 1, top: 8, belt: 11, pillars: [14], wheels: [4, 22],
     rows: [[11, 17], [9, 20], [7, 22], [2, 27], [1, 29], [1, 30], [1, 30], [2, 30]],
     front: { top: 8, belt: 12, roof: 10, body: 16 } },
-  pickup: { name: '픽업트럭', top: 4, belt: 9, pillars: [], wheels: [4, 21],
+  pickup: { name: '픽업트럭', seats: 3, bed: true, top: 4, belt: 9, pillars: [], wheels: [4, 21],
     rows: [[13, 21], [13, 22], [12, 23], [12, 24], [12, 24], [1, 29], [1, 30], [1, 30], [1, 30], [1, 30], [1, 30], [2, 29]],
     front: { top: 4, belt: 10, roof: 12, body: 16 } },
-  van: { name: '미니밴', top: 2, belt: 8, pillars: [9, 17], wheels: [4, 21],
+  van: { name: '미니밴', seats: 5, top: 2, belt: 8, pillars: [9, 17], wheels: [4, 21],
     rows: [[3, 23], [2, 25], [2, 26], [2, 27], [2, 27], [2, 28], [2, 29], [2, 30], [2, 30], [2, 30], [2, 30], [2, 30], [2, 30], [3, 29]],
     front: { top: 2, belt: 9, roof: 14, body: 16 } },
+  // ev: 유리 지붕, 얇은 조명, 그릴 없는 앞모습
+  roadster: { name: '테슬라 로드스터', seats: 1, ev: true, fly: true, top: 7, belt: 11, pillars: [15], wheels: [4, 22],
+    rows: [[12, 17], [10, 20], [8, 22], [5, 24], [2, 27], [1, 29], [1, 30], [1, 30], [2, 30]],
+    front: { top: 7, belt: 12, roof: 8, body: 18 } },
 };
 
 const CAR_PARTS = {
@@ -65,6 +70,7 @@ const DEFAULT_CARS = [
   { name: '스포츠카',   body: 'sports', color: '#F2C230', accent: '#3A3F4D', wheel: 'sport', window: 'dark', light: 'blue', spoiler: 'big', pattern: 'stripe', roof: 'none' },
   { name: '픽업트럭', body: 'pickup', color: '#8A5A3B', accent: '#F4F1E8', wheel: 'offroad', window: 'clear', light: 'yellow', spoiler: 'none', pattern: 'none', roof: 'none' },
   { name: '미니밴',   body: 'van', color: '#F08BB4', accent: '#F4F1E8', wheel: 'flower', window: 'clear', light: 'white', spoiler: 'none', pattern: 'twotone', roof: 'none' },
+  { name: '테슬라 로드스터', body: 'roadster', color: '#E5484D', accent: '#3A3F4D', wheel: 'basic', window: 'dark', light: 'white', spoiler: 'none', pattern: 'none', roof: 'none' },
 ];
 
 // 후미등: 붉은 차체에서는 묻히지 않게 진한 색 사용
@@ -168,6 +174,12 @@ function carSideGrid(car, frame) {
   const ly = b.belt + 2;
   g.rect(row(ly)[1] - 1, ly, 2, 2, CAR_PARTS.light[car.light].color);
   g.rect(row(ly)[0], ly, 1, 2, tailLightColor(car.color));
+  if (b.ev) {
+    g.rect(row(b.top)[0], b.top, row(b.top)[1] - row(b.top)[0] + 1, 1, '#1E2430'); g.rect(13, b.top, 2, 1, '#5D6D91');
+    g.rect(row(ly)[1] - 1, ly, 2, 2, car.color); g.rect(row(ly)[0], ly, 1, 2, car.color);
+    g.rect(26, b.belt + 1, 4, 1, CAR_PARTS.light[car.light].color); g.rect(1, b.belt + 1, 4, 1, tailLightColor(car.color));
+    g.rect(4, b.belt, 20, 1, lite); g.rect(bl, bottom, br - bl + 1, 1, '#24242C');
+  }
   // 스포일러 (뒤쪽 = 왼쪽)
   const sx = b.rows[0][0], tall = sx <= 5;
   const tail = tall ? b.top : b.belt;
@@ -208,6 +220,16 @@ function carFaceGrid(car, back) {
   g.rect(bx + 1, ly, 3, 2, lamp); g.rect(bx + f.body - 4, ly, 3, 2, lamp);
   if (back) { g.rect(8, bottom - 2, 4, 2, '#F4F1E8'); g.rect(9, bottom - 1, 2, 1, '#6C7280'); }
   else { g.rect(7, bottom - 2, 6, 1, '#24242C'); }
+  if (CAR_BODIES[car.body].ev) {
+    g.rect(bx, ly, f.body, 2, car.color); paintPattern(g, car, bx, bx + f.body - 1, f.belt, f.belt + 2);
+    g.rect(rx, f.top, f.roof, 1, '#1E2430'); g.rect(bx + 1, f.belt, f.body - 2, 1, lite);
+    if (back) g.rect(bx + 1, ly, f.body - 2, 1, lamp);
+    else {
+      g.rect(bx + 1, ly, 4, 1, lamp); g.rect(bx + f.body - 5, ly, 4, 1, lamp); g.rect(9, ly, 2, 1, '#E6E9ED');
+      g.rect(7, bottom - 2, 6, 1, car.pattern === 'twotone' ? car.accent : car.color); g.rect(bx + 2, bottom - 1, 3, 1, '#24242C'); g.rect(bx + f.body - 5, bottom - 1, 3, 1, '#24242C');
+    }
+    g.rect(bx, bottom, f.body, 1, '#24242C');
+  }
   if (car.spoiler === 'small' && back) g.rect(bx + 1, f.belt - 1, f.body - 2, 1, car.accent);
   if (car.spoiler === 'big') {
     const y = f.belt - 3;
@@ -219,6 +241,16 @@ function carFaceGrid(car, back) {
   if (car.roof === 'siren') { g.rect(8, f.top - 1, 2, 1, '#E5484D'); g.rect(10, f.top - 1, 2, 1, '#4A86D9'); }
   g.outline();
   return g.a;
+}
+
+// 창문으로 보이는 얼굴 자리 [x, y] (4x3칸). 0번 운전자, 1번부터 옆자리와 뒷자리
+function carHeadSpots(rawCar, dir) {
+  const car = normalizeCar(rawCar), b = CAR_BODIES[car.body], face = dir === 'down' || dir === 'up';
+  if (car.pixels[face ? (dir === 'down' ? 'front' : 'back') : 'side']) return []; // 직접 그린 그림은 가리지 않음
+  if (face) { const y = b.front.belt - 3; return dir === 'down' ? [[11, y], [5, y]] : [[5, y], [11, y]]; }
+  const y = b.belt - 3, [x0, x1] = b.rows[y + 1 - b.top], list = [];
+  for (let x = x1 - 5; x >= x0 + 2 && list.length <= b.seats; x -= 5) list.push([dir === 'left' ? 28 - x : x, y]);
+  return b.bed ? list.slice(0, 2) : list;
 }
 
 // dir: right / left / down(앞모습) / up(뒷모습), frame: 0·1 바퀴 회전
