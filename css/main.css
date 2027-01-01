@@ -40,6 +40,14 @@ body{display:flex;flex-direction:column}
 canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #overlay{position:absolute;inset:0;pointer-events:none}
 .hover-tip{position:absolute;pointer-events:none;background:rgba(43,31,23,.94);color:#fff8ec;border:2px solid #e8b84a;border-radius:6px;padding:4px 8px;font-size:11px;white-space:nowrap;z-index:10;transform:translate(-50%,-115%)}
+.area-badge{position:absolute;right:6px;bottom:6px;background:rgba(43,31,23,.9);color:#fff3cf;border-radius:3px;padding:3px 7px;font-size:11px;pointer-events:none;z-index:9}
+.act-btn{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:11;white-space:nowrap;background:#f2c230;color:#2a211c;border:2px solid #2a211c;border-radius:4px;padding:7px 12px;font-size:12px;font-weight:bold;cursor:pointer}
+.act-btn.top{bottom:auto;top:8px}
+.floor-buttons{display:grid;gap:8px}.floor-buttons button{padding:12px;text-align:left}
+.lounge-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.lounge-grid button{padding:12px 4px;min-height:48px;touch-action:manipulation}
+.film{width:100%;height:auto;border:4px solid #1e1a18}
+@media(max-width:480px){.lounge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.car-row{display:flex;align-items:center;gap:12px;margin:8px 0;padding:8px;border:2px solid var(--line);border-radius:4px}.car-row canvas{width:96px;height:60px;image-rendering:pixelated}.car-row b{flex:1;min-width:0;overflow-wrap:anywhere}.car-row button{min-height:44px;padding:8px 12px}
 .stage-hint{color:#d8c4a3;font-size:11px;margin-top:6px;opacity:.82;text-align:center}
 
 .lb{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-size:11px;line-height:1.3}
@@ -179,7 +187,7 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .pad{display:grid}
   .tabs{display:flex;gap:4px;padding:5px 6px;background:var(--panel);border-bottom:2px solid var(--line)}.tabs button{flex:1;min-height:36px;font-size:13px}.tabs .on{background:#fff}
   .stage-hint{display:none}
-  .topbar{padding:6px 8px;font-size:12px;gap:5px;flex-direction:column;align-items:stretch}
+  .topbar{padding:6px 8px;font-size:12px;gap:5px;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
   .top-left{justify-content:space-between;width:100%}
   .top-right{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;gap:6px}
   .top-right::-webkit-scrollbar{display:none}
