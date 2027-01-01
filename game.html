@@ -13,22 +13,33 @@
     <b>OUR LITTLE HOME ONLINE</b>
     <span id="meBadge" class="me-badge">인증 확인 중...</span>
     <span id="timeBadge" class="time-badge" title="월드 전체 공통 시간대">☀️ 낮</span>
+    <span id="status" class="conn-status" role="status">● 연결 중...</span>
   </div>
-  <div class="top-right">
-    <button type="button" id="lightToggleBtn" class="top-btn" title="내 방 창문 불빛 켜기/끄기">💡 방 불빛</button>
-    <button type="button" id="seasonBtn" class="top-btn" title="동복 / 하복 전환">👕 동복</button>
-    <button type="button" id="windowsBtn" class="top-btn" title="A·B·C동 24개 창문 한눈에 보기">🏢 창문(24)</button>
+  <nav class="top-right" aria-label="메뉴">
     <button type="button" id="carBtn" class="top-btn" title="내 자동차 부르기">🚗 내 차</button>
-    <a href="shop.html" class="top-link" id="coinLink">🪙 상점 ↗</a>
-    <a href="rooms.html" class="top-link">내 방 꾸미기 ↗</a>
-    <a href="window.html" class="top-link">창문 꾸미기 ↗</a>
-    <a href="editor.html" class="top-link">도트 편집실 ↗</a>
-    <a href="garage.html" class="top-link">자동차 제작실 ↗</a>
-    <a href="characters.html" class="top-link">캐릭터 시트</a>
-    <button type="button" id="adminBtn" class="top-btn admin-only" hidden>🛠 관리자</button>
-    <span id="status" class="conn-status">● 연결 중...</span>
-    <button type="button" id="logoutBtn" class="top-btn btn-secondary">로그아웃</button>
-  </div>
+    <a href="shop.html" class="top-btn top-shop" id="coinLink">🪙 상점 ↗</a>
+    <div class="menu">
+      <button type="button" class="top-btn" aria-expanded="false" aria-controls="decorMenu">🎨 꾸미기 ▾</button>
+      <div class="menu-list" id="decorMenu" hidden>
+        <a href="rooms.html">🛋 내 방 꾸미기</a>
+        <a href="window.html">🪟 창문 꾸미기</a>
+        <a href="garage.html">🔧 자동차 제작실</a>
+        <a href="editor.html">✏️ 도트 편집실</a>
+      </div>
+    </div>
+    <div class="menu">
+      <button type="button" class="top-btn" aria-expanded="false" aria-controls="moreMenu">☰ 메뉴 ▾</button>
+      <div class="menu-list" id="moreMenu" hidden>
+        <button type="button" id="lightToggleBtn" title="내 방 창문 불빛 켜기/끄기">💡 방 불빛</button>
+        <button type="button" id="seasonBtn" title="동복 / 하복 전환">👕 동복</button>
+        <button type="button" id="windowsBtn" title="A·B·C동 24개 창문 한눈에 보기">🏢 창문(24)</button>
+        <a href="characters.html">🧍 캐릭터 시트</a>
+        <button type="button" id="guideBtn">❔ 조작법 보기</button>
+        <button type="button" id="adminBtn" class="admin-only" hidden>🛠 관리자</button>
+        <button type="button" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+  </nav>
 </header>
 
 <div id="noticeBar" class="notice-bar" hidden>
@@ -60,11 +71,20 @@
     <div class="screen" id="screen">
       <canvas id="game" width="320" height="180"></canvas>
       <div id="overlay"></div>
+      <div id="loading" class="loading" role="status">
+        <div class="loading-house" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <b id="loadingText">입주민을 확인하고 있어요</b>
+        <span id="loadingHint">잠깐만 기다려 주세요.</span>
+        <button type="button" id="loadingRetry" hidden>다시 시도하기</button>
+      </div>
+      <div id="reconnect" class="reconnect" role="status" hidden>연결이 끊겼어요. 다시 연결하는 중이에요.</div>
       <div id="areaBadge" class="area-badge" hidden></div>
       <div id="hoverTip" class="hover-tip" hidden></div>
       <button type="button" id="actBtn" class="act-btn" hidden></button>
+      <button type="button" id="rideBtn" class="act-btn ride-btn" hidden>👋 태우기</button>
+      <button type="button" id="flyBtn" class="act-btn fly-btn" hidden>🚀 날기</button>
     </div>
-    <div class="stage-hint">이동: WASD / 방향키 · 문, 엘리베이터, 차: E · 창문/친구 클릭: 프로필 &amp; 방 방문</div>
+    <div class="stage-hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키: 걷기</span> <span><kbd>E</kbd> 문, 엘리베이터, 차</span> <span>창문이나 친구 클릭: 프로필</span></div>
     <div class="pad" id="pad">
       <button data-d="up" aria-label="위로">▲</button>
       <button data-d="left" aria-label="왼쪽으로">◀</button>

@@ -93,8 +93,11 @@
 
 	    <div class="room-stage-row">
 	      <div class="room-wrap">
-	        <div class="room" id="room" aria-label="방 편집 영역">
-	          <div class="room-actors" id="roomActors" aria-live="polite"></div>
+	        <div class="room-frame" id="roomFrame">
+	          <canvas class="room-back" id="roomBack" width="256" height="48" aria-label="방 뒷벽. 오른쪽 문을 누르면 월드로 나가요"></canvas>
+	          <div class="room" id="room" aria-label="방 편집 영역">
+	            <div class="room-actors" id="roomActors" aria-live="polite"></div>
+	          </div>
 	        </div>
 	        <div class="room-move-help" id="roomMoveHelp">방 안 이동: 방향키 / WASD</div>
 	        <div class="room-dpad" id="roomDpad" aria-label="방 안 이동 조작">
@@ -132,6 +135,9 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/firebase-service.js"></script>
 <script src="js/characters.js"></script>
+<script src="js/villa.js"></script>
+<script src="js/interior.js"></script>
+<script src="js/room-art.js"></script>
 <script src="js/rooms.js"></script>
 </body>
 </html>

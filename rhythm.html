@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 리듬 게임</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<link rel="stylesheet" href="css/arcade.css">
+<style>canvas{width:min(100%,calc((100dvh - 350px)*.8));min-width:230px;user-select:none;-webkit-user-select:none}</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="back">← 상점으로</button><h1>리듬 게임</h1><span id="who">로그인 확인 중...</span></div>
+  <div class="row" id="songs" role="group" aria-label="노래 고르기"></div>
+  <canvas id="c" width="160" height="200" style="margin-top:8px" aria-label="내려오는 음표에 맞춰 네 줄을 누르는 리듬 게임"></canvas>
+  <button id="start">시작하기</button>
+  <p id="status" role="status"></p>
+  <p>음표가 노란 선에 닿을 때 그 줄을 누르세요. 컴퓨터는 D F J K 키, 휴대폰은 화면의 네 줄을 눌러요. 누르면 멜로디가 나요.<br>잘 맞출수록 많이, 한 판에 30코인까지 받아요. 하루에 모든 게임을 합쳐 100코인까지예요.</p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/arcade.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+  // 저작권이 끝난 옛 노래들. 음표 '음:박자', bass는 2박자마다 낮은 음
+  const SONGS = [
+    { name: '작은 별', level: '쉬움', bpm: 104, bass: 'C C F C F C G C C F C G C F C G C C F C F C G C',
+      notes: 'C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2' },
+    { name: '환희의 송가', level: '보통', bpm: 128, bass: 'C C G G C C G G C C G G C C G C G G G G G G D G C C G G C C G C',
+      notes: 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2 D4 D4 E4 C4 D4 E4:.5 F4:.5 E4 C4 D4 E4:.5 F4:.5 E4 D4 C4 D4 G4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2' },
+    { name: '캐논', level: '어려움', bpm: 98, bass: 'C G A E F C F G C G A E F C F G C G A E F C F G',
+      notes: 'E5:2 D5:2 C5:2 B4:2 A4:2 G4:2 A4:2 B4:2 E5 C5 D5 B4 C5 A4 B4 G4 A4 F4 G4 E4 A4 F4 B4 G4 G5 E5:.5 F5:.5 G5 E5:.5 F5:.5 G5:.5 G4:.5 A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 F5:.5 E5 C5:.5 D5:.5 E5 E4:.5 F4:.5 G4:.5 A4:.5 G4:.5 F4:.5 G4:.5 C5:.5 B4:.5 C5:.5' },
+  ];
+  const LANES = ['#E5484D', '#F2C230', '#7DBB4B', '#4A86D9'], KEYS = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'];
+  const FALL = 1.5, LINE = 168, GOOD = .15, PERFECT = .07;
+  const freq = n => 440 * 2 ** (({ C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[n[0]] + (Number(n[1]) - 4) * 12) / 12);
+
+  let me = null, wallet = null, song = SONGS[0], chart = [], audio = null, t0 = 0, playing = false, saving = false;
+  let combo = 0, best = 0, points = 0, word = '', wordAt = -9;
+  const flash = [-9, -9, -9, -9];
+  const now = () => audio ? audio.currentTime - t0 : 0;
+  const R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(a), Math.round(b), w, h); };
+
+  function makeChart(s) {
+    const list = s.notes.split(' ').map(x => { const [n, d] = x.split(':'); return { n, d: Number(d) || 1 }; });
+    const pitches = [...new Set(list.map(x => x.n))].sort((a, b) => freq(a) - freq(b));
+    let beat = 0;
+    return list.map(x => {
+      const note = { t: beat * 60 / s.bpm, f: freq(x.n), len: x.d * 60 / s.bpm, lane: Math.floor(pitches.indexOf(x.n) * 4 / pitches.length), state: '' };
+      beat += x.d; return note;
+    });
+  }
+  function tone(f, at, len, type, vol) {
+    const o = audio.createOscillator(), v = audio.createGain();
+    o.type = type; o.frequency.value = f;
+    v.gain.setValueAtTime(vol, at); v.gain.exponentialRampToValueAtTime(.001, at + len);
+    o.connect(v); v.connect(audio.destination); o.start(at); o.stop(at + len + .02);
+  }
+
+  async function start() {
+    if (playing || saving) return;
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      await audio.resume();
+    } catch { audio = null; $('status').textContent = '이 브라우저에서는 소리를 낼 수 없어서 게임을 시작하지 못했어요.'; return; }
+    chart = makeChart(song); combo = best = points = 0; word = ''; wordAt = -9; flash.fill(-9);
+    t0 = audio.currentTime + 2.2; playing = true;
+    for (let i = 0; i < 4; i++) tone(i === 3 ? 880 : 660, t0 - (4 - i) * 60 / song.bpm > audio.currentTime ? t0 - (4 - i) * 60 / song.bpm : audio.currentTime, .08, 'square', .05);
+    song.bass.split(' ').forEach((n, i) => tone(freq(n + '3') / (n > 'D' ? 2 : 1), t0 + i * 2 * 60 / song.bpm, 1.7 * 60 / song.bpm, 'triangle', .13));
+    $('status').textContent = me && wallet && !OLHShop.gameLeft(wallet) ? '오늘 코인은 다 받았어요. 연습으로 할 수 있어요.' : '';
+    buttons();
+  }
+  function stopAudio() { const a = audio; if (a) setTimeout(() => a.close().catch(() => {}), 600); }
+
+  function hit(lane) {
+    if (!playing) return;
+    const t = now(); flash[lane] = t;
+    const n = chart.find(x => !x.state && x.lane === lane && Math.abs(x.t - t) <= GOOD);
+    if (!n) return;
+    const perfect = Math.abs(n.t - t) <= PERFECT;
+    n.state = 'hit'; points += perfect ? 1 : .6; combo++; best = Math.max(best, combo);
+    word = perfect ? '완벽해요!' : '좋아요'; wordAt = t;
+    tone(n.f, audio.currentTime, Math.max(.25, n.len * .9), 'square', .08);
+  }
+  function step() {
+    const t = now();
+    chart.forEach(n => { if (!n.state && t - n.t > GOOD) { n.state = 'miss'; combo = 0; word = '놓쳤어요'; wordAt = t; } });
+    const end = chart[chart.length - 1];
+    if (t > end.t + Math.max(1, end.len)) finish();
+  }
+  async function finish() {
+    playing = false; stopAudio();
+    const rate = points / chart.length, coins = rate < .2 ? 0 : Math.round(rate * COIN_RULES.gameMax);
+    const text = `정확도 ${Math.round(rate * 100)}%, 최고 ${best}콤보!`;
+    if (!me) { $('status').textContent = `${text} 로그인하면 코인을 받을 수 있어요.`; buttons(); return; }
+    saving = true; buttons(); $('status').textContent = '코인을 저장하는 중...';
+    try {
+      const got = coins ? await OLHShop.finishGame(me.id, coins) : 0;
+      $('status').textContent = `${text} ${got ? `${got}코인을 받았어요.` : coins ? '오늘 받을 수 있는 코인은 다 받았어요.' : '20%가 넘으면 코인을 받아요.'}`;
+    } catch (err) { $('status').textContent = '코인을 저장하지 못했어요: ' + OLHShop.errorText(err); }
+    saving = false; buttons();
+  }
+  // 화면을 벗어나면 박자가 어긋나므로 멈춤
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !playing) return;
+    playing = false; stopAudio(); $('status').textContent = '화면을 벗어나서 게임을 멈췄어요.'; buttons();
+  });
+
+  function draw() {
+    const t = playing ? now() : -9;
+    R(0, 0, 160, 200, '#1E2450');
+    LANES.forEach((c, i) => {
+      R(i * 40, 0, 1, 200, '#3A4274');
+      if (t - flash[i] < .12) { g.globalAlpha = .3; R(i * 40 + 1, 20, 39, LINE - 20, c); g.globalAlpha = 1; }
+      R(i * 40 + 5, LINE - 4, 30, 9, '#2A211C'); R(i * 40 + 6, LINE - 3, 28, 7, mixDark(c));
+    });
+    R(0, LINE, 160, 1, '#FFE14D');
+    if (playing) chart.forEach(n => {
+      if (n.state === 'hit') return;
+      const y = LINE - (n.t - t) / FALL * LINE;
+      if (y < -8 || y > 206) return;
+      R(n.lane * 40 + 5, y - 4, 30, 9, '#2A211C'); R(n.lane * 40 + 6, y - 3, 28, 7, n.state ? '#6C7280' : LANES[n.lane]); if (!n.state) R(n.lane * 40 + 8, y - 2, 24, 2, '#FFFFFF');
+    });
+    g.font = '11px Galmuri11, sans-serif'; g.fillStyle = '#FFFFFF'; g.textAlign = 'center';
+    ['D', 'F', 'J', 'K'].forEach((k, i) => g.fillText(k, i * 40 + 20, 192));
+    if (!playing) { g.fillText(`${song.name} (${song.level})`, 80, 90); return; }
+    if (t < 0) g.fillText('준비!', 80, 90);
+    if (t - wordAt < .5) { g.fillStyle = word === '놓쳤어요' ? '#B9BEC8' : '#FFE14D'; g.fillText(word, 80, 70); }
+    g.fillStyle = '#FFFFFF'; if (combo > 1) g.fillText(`${combo}콤보`, 80, 86);
+    R(0, 0, 160, 3, '#3A4274'); R(0, 0, Math.max(0, Math.min(1, t / chart[chart.length - 1].t)) * 160, 3, '#FFE14D');
+  }
+  const mixDark = c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * .55).toString(16).padStart(2, '0')).join('');
+  function frame() { if (playing) step(); draw(); requestAnimationFrame(frame); }
+
+  function buttons() {
+    $('start').disabled = playing || saving;
+    $('start').textContent = playing ? '게임 중...' : chart.length ? '다시 하기' : '시작하기';
+    $('songs').replaceChildren(...SONGS.map(s => {
+      const b = document.createElement('button');
+      b.textContent = `${s.name} · ${s.level}`; b.disabled = playing; b.className = s === song ? 'on' : ''; b.setAttribute('aria-pressed', s === song);
+      b.onclick = () => { song = s; chart = []; $('status').textContent = ''; buttons(); };
+      return b;
+    }));
+    if (me && wallet) $('who').textContent = `${wallet.balance || 0}코인`;
+  }
+  $('start').onclick = () => { $('start').blur(); start(); };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); hit(Math.max(0, Math.min(3, Math.floor((e.clientX - r.left) / r.width * 4)))); });
+  addEventListener('keydown', e => { const i = KEYS.indexOf(e.code); if (i < 0 || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); hit(i); });
+
+  OLHArcade.setup('rhythm.html');
+  buttons(); requestAnimationFrame(frame);
+  OLHArcade.login(user => {
+    me = user; $('who').textContent = `${me.id}번 ${me.name}`;
+    OLHShop.watchWallet(me.id, w => { wallet = w; if (!playing) buttons(); }, () => { $('status').textContent = '코인 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.'; });
+  }, () => { me = null; $('who').textContent = '연습 모드'; });
+})();
+</script>
+</body>
+</html>

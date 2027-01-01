@@ -5,17 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OUR LITTLE HOME · 코인 받기</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#8fc874;color:#172217;font-family:Galmuri11,sans-serif;padding:10px}
-main{max-width:480px;margin:auto}
-.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}h1{font-size:18px;margin:0}#who{margin-left:auto;font-size:12px}
-button{font:inherit;font-size:13px;background:#fbfcf3;border:1px solid #607e4c;color:#172217;border-radius:3px;padding:9px 12px;cursor:pointer;min-height:40px}
-button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible{outline:3px solid #2f5fa8;outline-offset:1px}
-#start{background:#e8b84a;border-color:#8a6a1f;font-weight:bold;width:100%;margin-top:8px}
-canvas{image-rendering:pixelated;display:block;width:min(100%,calc((100dvh - 230px)*.8));min-width:220px;margin:auto;border:2px solid #2a211c;touch-action:none;cursor:pointer}
-p{font-size:12px;line-height:1.6;margin:8px 0 0;text-align:center}#status{font-weight:bold;min-height:20px}
-</style>
+<link rel="stylesheet" href="css/arcade.css">
+<style>canvas{width:min(100%,calc((100dvh - 290px)*.8));min-width:220px}</style>
 </head>
 <body>
 <main>
@@ -23,7 +14,7 @@ p{font-size:12px;line-height:1.6;margin:8px 0 0;text-align:center}#status{font-w
   <canvas id="c" width="160" height="200" aria-label="떨어지는 코인을 바구니로 받는 게임"></canvas>
   <button id="start">시작하기</button>
   <p id="status" role="status"></p>
-  <p>바구니를 끌거나 방향키로 움직여서 30초 동안 코인을 받으세요. 돌에 맞으면 3점이 깎여요.<br>1점에 1코인, 한 판에 30코인, 하루에 100코인까지 받아요.</p>
+  <p>바구니를 끌거나 방향키로 움직여서 30초 동안 코인을 받으세요. 돌에 맞으면 3점이 깎여요.<br>1점에 1코인, 한 판에 30코인, 하루에 모든 게임을 합쳐 100코인까지 받아요.</p>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -32,6 +23,7 @@ p{font-size:12px;line-height:1.6;margin:8px 0 0;text-align:center}#status{font-w
 <script src="js/firebase-config.js"></script>
 <script src="js/firebase-service.js"></script>
 <script src="js/shop.js"></script>
+<script src="js/arcade.js"></script>
 <script>
 (() => {
   'use strict';
@@ -83,21 +75,12 @@ p{font-size:12px;line-height:1.6;margin:8px 0 0;text-align:center}#status{font-w
   const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
   addEventListener('keydown', e => { if (K[e.key]) { keys[K[e.key]] = true; e.preventDefault(); } });
   addEventListener('keyup', e => { if (K[e.key]) keys[K[e.key]] = false; });
-  // 라운지 오락기에서 왔으면 라운지로, 아니면 상점으로
-  let fromLounge = false;
-  try { fromLounge = (JSON.parse(sessionStorage.getItem('olh_return')) || {}).area === 'L1'; } catch {}
-  if (fromLounge) $('back').textContent = '← 라운지로';
-  $('back').onclick = () => { location.href = fromLounge ? 'game.html' : 'shop.html'; };
-
+  OLHArcade.setup('arcade.html');
   buttons(); requestAnimationFrame(frame);
-  try {
-    OLHFirebase.watchAuthState(state => {
-      if (!state.authenticated || !state.resident) { me = null; $('who').textContent = '연습 모드'; return; }
-      if (me) return;
-      me = state.resident; $('who').textContent = `${me.id}번 ${me.name}`;
-      OLHShop.watchWallet(me.id, w => { wallet = w; buttons(); }, () => { $('status').textContent = '코인 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.'; });
-    });
-  } catch (err) { $('who').textContent = '연습 모드'; }
+  OLHArcade.login(user => {
+    me = user; $('who').textContent = `${me.id}번 ${me.name}`;
+    OLHShop.watchWallet(me.id, w => { wallet = w; buttons(); }, () => { $('status').textContent = '코인 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.'; });
+  }, () => { me = null; $('who').textContent = '연습 모드'; });
 })();
 </script>
 </body>
