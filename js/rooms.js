@@ -367,8 +367,8 @@
       cg.imageSmoothingEnabled = false;
       cg.drawImage(makeSprite(resident, p.dir || 'down', p.moving ? 1 : 0, p.season), 0, 0);
       const pet = document.createElement('img');
-      pet.className = 'room-actor-pet';
-      if (!resident.noPet) pet.src = `assets/pets/${id}.png`;
+      pet.className = 'room-actor-pet' + (p.dir === 'left' ? ' left' : p.dir === 'right' ? ' right' : '');
+      if (!resident.noPet) pet.src = `assets/pets/${id}.png?v=2`;
       pet.alt = `${resident.name}의 펫`;
       const name = document.createElement('span');
       name.className = 'room-actor-name';

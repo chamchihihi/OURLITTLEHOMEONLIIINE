@@ -50,7 +50,7 @@
     const id = String(residentId).padStart(2, '0');
     if (!petImages[id]) {
       const img = new Image();
-      img.src = `assets/pets/${id}.png`;
+      img.src = `assets/pets/${id}.png?v=2`;
       img.onload = () => { if (me && !area) renderWorld(); };
       petImages[id] = img;
     }
@@ -62,17 +62,19 @@
     if (owner && owner.noPet) return;
     const img = getPetImage(residentId);
     if (!img.complete || !img.naturalWidth) return;
-    const maxW = 22;
-    const maxH = 18;
-    const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+    const maxW = 26;
+    const maxH = 22;
+    const scale = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight); // 도트가 뭉개지지 않게 원래 크기로
     const w = Math.max(8, Math.round(img.naturalWidth * scale));
     const h = Math.max(7, Math.round(img.naturalHeight * scale));
-    const side = dir === 'left' ? 10 : -10;
+    const side = dir === 'left' ? 17 : -17;
     const bob = moving ? Math.round(Math.sin(time * 12) * 1) : 0;
     ctx2.save();
     ctx2.globalAlpha *= alpha;
     ctx2.imageSmoothingEnabled = false;
-    ctx2.drawImage(img, Math.round(x + side - w / 2), Math.round(y - h - 2 + bob), w, h);
+    ctx2.translate(Math.round(x + side), Math.round(y - h + bob));
+    if (dir === 'right') ctx2.scale(-1, 1); // 펫 그림은 왼쪽을 보고 있음
+    ctx2.drawImage(img, -Math.floor(w / 2), 0, w, h);
     ctx2.restore();
   }
 
