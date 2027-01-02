@@ -5,25 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>OUR LITTLE HOME · 코인 받기</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
-<link rel="stylesheet" href="css/arcade.css">
-<style>canvas{width:min(100%,calc((100dvh - 290px)*.8));min-width:220px}</style>
+<link rel="stylesheet" href="css/arcade.css?v=20270102a">
+<style>canvas{width:min(100%,calc((100dvh - 350px)*.8));min-width:220px}.steer{margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none}.steer button{min-height:52px;font-size:20px;touch-action:none;-webkit-touch-callout:none}.steer button:active{background:#ffe9a8}</style>
 </head>
 <body>
 <main>
   <div class="bar"><button id="back">← 상점으로</button><h1>코인 받기</h1><span id="who">로그인 확인 중...</span></div>
   <canvas id="c" width="160" height="200" aria-label="떨어지는 코인을 바구니로 받는 게임"></canvas>
+  <div class="row steer"><button id="goLeft" aria-label="왼쪽으로">◀</button><button id="goRight" aria-label="오른쪽으로">▶</button></div>
   <button id="start">시작하기</button>
   <p id="status" role="status"></p>
-  <p>바구니를 끌거나 방향키로 움직여서 30초 동안 코인을 받으세요. 돌에 맞으면 3점이 깎여요.<br>1점에 1코인, 한 판에 30코인, 하루에 모든 게임을 합쳐 100코인까지 받아요.</p>
+  <p>바구니를 끌거나 ◀ ▶ 버튼, 방향키로 움직여서 30초 동안 코인을 받으세요. 돌에 맞으면 3점이 깎여요.<br>1점에 1코인, 한 판에 30코인, 하루에 모든 게임을 합쳐 100코인까지 받아요.</p>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="js/config.js"></script>
-<script src="js/firebase-config.js"></script>
-<script src="js/firebase-service.js"></script>
-<script src="js/shop.js"></script>
-<script src="js/arcade.js"></script>
+<script src="js/config.js?v=20270102a"></script>
+<script src="js/firebase-config.js?v=20270102a"></script>
+<script src="js/firebase-service.js?v=20270102a"></script>
+<script src="js/shop.js?v=20270102a"></script>
+<script src="js/arcade.js?v=20270102a"></script>
 <script>
 (() => {
   'use strict';
@@ -75,6 +76,12 @@
   const K = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right' };
   addEventListener('keydown', e => { if (K[e.key]) { keys[K[e.key]] = true; e.preventDefault(); } });
   addEventListener('keyup', e => { if (K[e.key]) keys[K[e.key]] = false; });
+  [['goLeft', 'left'], ['goRight', 'right']].forEach(([id, k]) => {
+    const b = $(id), off = () => { keys[k] = false; };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; try { b.setPointerCapture(e.pointerId); } catch {} });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, off));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
   OLHArcade.setup('arcade.html');
   buttons(); requestAnimationFrame(frame);
   OLHArcade.login(user => {

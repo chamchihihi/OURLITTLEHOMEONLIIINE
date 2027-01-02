@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>OUR LITTLE HOME · 체스 대결</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
+<link rel="stylesheet" href="css/arcade.css?v=20270102a">
+<style>canvas{width:min(100%,calc(100dvh - 300px));min-width:280px}</style>
+</head>
+<body>
+<main>
+  <div class="bar"><button id="back">← 상점으로</button><h1>체스 대결</h1><span id="who">로그인 확인 중...</span></div>
+  <section id="lobby">
+    <p>흰 말이 먼저 둬요. 내 말을 누르면 갈 수 있는 칸이 보이고, 상대 킹을 잡을 수밖에 없게 만들면 이겨요.<br>이기면 20코인, 비기면 10코인, 져도 끝까지 두면 5코인. 하루에 모든 게임을 합쳐 100코인까지예요.</p>
+    <h2>접속 중인 친구</h2><div class="list" id="friends"></div>
+    <button id="local" style="width:100%;margin-top:10px">한 기기에서 둘이 두기 (코인 없음)</button>
+  </section>
+  <section id="match" hidden>
+    <p id="turn" role="status" style="font-size:14px;font-weight:bold;margin:0 0 8px"></p>
+    <canvas id="c" width="160" height="160" tabindex="0" aria-label="체스판. 방향키로 칸을 옮기고 엔터로 말을 고르거나 놓아요"></canvas>
+    <div class="row" style="margin-top:8px"><button id="put" class="main">대결하기</button><button id="quit">기권하기</button></div>
+  </section>
+  <p id="status" role="status"></p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="js/config.js?v=20270102a"></script>
+<script src="js/firebase-config.js?v=20270102a"></script>
+<script src="js/firebase-service.js?v=20270102a"></script>
+<script src="js/shop.js?v=20270102a"></script>
+<script src="js/arcade.js?v=20270102a"></script>
+<script src="js/chess.js?v=20270102a"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+  const C = 20, LOW = 10;
+  let me = null, duels = {}, presence = {}, ready = false, view = new URLSearchParams(location.search).get('host'), cursor = null, picked = -1, busy = false, local = null, timer = 0;
+  const nameOf = id => { const r = getResidentById(id); return r ? `${id}번 ${r.name}` : ''; };
+  const online = id => !!(presence[id] && presence[id].online === true);
+  const plies = d => (d.moves || '').length / 4;
+  const fresh = d => d.state !== 'wait' || OLHFirebase.serverNow() - d.at < 180000;
+
+  // 지금 보고 있는 판: { d, host, role } role 0 흰 말(신청한 사람), 1 검은 말
+  function current() {
+    if (local) return { d: local, host: null, role: plies(local) % 2 };
+    const d = view && duels[view];
+    if (!me || !d) return null;
+    const role = view === me.id ? 0 : d.guest === me.id ? 1 : -1;
+    return role < 0 ? null : { d, host: view, role };
+  }
+
+  async function write(host, duel) {
+    if (busy) return false;
+    busy = true;
+    try { await OLHFirebase.setDuel(host, duel, 'chess'); return true; }
+    catch (err) { $('status').textContent = '저장하지 못했어요: ' + OLHShop.errorText(err); return false; }
+    finally { busy = false; render(); }
+  }
+  function challenge(id) {
+    view = me.id; cursor = null; $('status').textContent = '';
+    write(me.id, { guest: id, state: 'wait', moves: '', at: firebase.database.ServerValue.TIMESTAMP });
+  }
+  function accept(host) { view = host; cursor = null; $('status').textContent = ''; write(host, { ...duels[host], state: 'play' }); }
+
+  // 칸을 누름: 내 말 고르기 → 갈 칸 누르기
+  function touch(i) {
+    const c = current(); if (!c || busy || c.d.state !== 'play' || plies(c.d) % 2 !== c.role) return;
+    const game = OLHChess.play(c.d.moves); if (game.bad) return;
+    if (picked >= 0 && OLHChess.moves(game.s, picked).includes(i)) {
+      const next = { ...c.d, moves: (c.d.moves || '') + OLHChess.name(picked) + OLHChess.name(i) }, end = OLHChess.play(next.moves).end;
+      if (end) { next.state = 'end'; next.win = end === 'mate' ? (c.host ? me.id : String(c.role)) : 'draw'; }
+      picked = -1; cursor = null;
+      if (local) { local = next; render(); } else write(c.host, next);
+      return;
+    }
+    picked = i !== picked && OLHChess.own(game.s.b[i], c.role) ? i : -1;
+    render();
+  }  function quit() {
+    const c = current(); if (!c) return;
+    if (local) { local = null; cursor = null; render(); return; }
+    const other = c.role ? c.host : c.d.guest;
+    if (c.d.state === 'wait') { write(c.host, null); view = null; return; }
+    if (c.d.state === 'end') { view = null; cursor = null; $('status').textContent = ''; render(); return; }
+    if (!online(other)) { write(c.host, { ...c.d, state: 'end', win: me.id, quit: true }); return; }
+    if (confirm('기권할까요? 상대가 이겨요.')) write(c.host, { ...c.d, state: 'end', win: other, quit: true });
+  }
+
+  // 끝난 판의 코인은 한 번만
+  async function reward(c) {
+    const key = `olh_chess_${me.id}_${c.host}_${c.d.at}`;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+    const won = c.d.win === me.id, n = plies(c.d) < LOW ? 0 : won ? 20 : c.d.win === 'draw' ? 10 : c.d.quit ? 0 : 5;
+    if (!n) return;
+    try { const got = await OLHShop.finishGame(me.id, n); $('status').textContent = got ? `${got}코인을 받았어요!` : '오늘 받을 수 있는 게임 코인은 다 받았어요.'; }
+    catch (err) { try { localStorage.removeItem(key); } catch {} $('status').textContent = '코인을 저장하지 못했어요: ' + OLHShop.errorText(err); }
+  }
+
+  // 말 도트 (11칸 너비, # 몸, o 무늬)
+  const ART = {
+    p: '........... ........... ....###.... ...#####... ...#####... ....###.... ...#####... ....###.... ....###.... ...#####... ..#######.. ..#######..',
+    r: '.##.###.##. .##.###.##. .#########. ..#######.. ..ooooooo.. ...#####... ...#####... ...#####... ...#####... ..#######.. .#########. .#########.',
+    n: '.....#.#... ....#####.. ...#######. ..##o#####. .#########. .#########. ..##..####. .....#####. ....#####.. ...#######. ..########. ..########.',
+    b: '.....#..... ....###.... ...##o##... ..##ooo##.. ..###o###.. ..#######.. ...#####... ....###.... ....###.... ...#####... .#########. .#########.',
+    q: '#....#....# #....#....# ##..###..## ##..###..## .#########. .#########. ..#######.. ..ooooooo.. ...#####... ..#######.. .#########. .#########.',
+    k: '.....#..... ....###.... .....#..... .###.#.###. ########### ########### .#########. ..#######.. ..ooooooo.. ...#####... .#########. .#########.',
+  };
+  Object.keys(ART).forEach(k => { ART[k] = ART[k].split(' '); });
+  function piece(p, x, y) {
+    const white = p < 'a', rows = ART[p.toLowerCase()], dot = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
+    rows.forEach((r, j) => [...r].forEach((v, i) => { if (v !== '.') dot(i + 3, j + 3, 3, 3, white ? '#2A211C' : '#F4E8D0'); }));
+    rows.forEach((r, j) => [...r].forEach((v, i) => { if (v !== '.') dot(i + 4, j + 4, 1, 1, v === 'o' ? (white ? '#B58A4C' : '#8C929E') : white ? '#FFFDF4' : '#2F3442'); }));
+  }
+  function draw(c) {
+    const R = (a, b, w, h, col) => { g.fillStyle = col; g.fillRect(a, b, w, h); };
+    const game = OLHChess.play(c.d.moves), flip = c.host && c.role === 1, xy = i => [(flip ? 7 - i % 8 : i % 8) * C, (flip ? 7 - (i >> 3) : i >> 3) * C];
+    const can = picked >= 0 ? OLHChess.moves(game.s, picked) : [];
+    game.s.b.forEach((p, i) => {
+      const [x, y] = xy(i), dark = (i % 8 + (i >> 3)) % 2;
+      R(x, y, C, C, dark ? '#7FA05E' : '#EFE3C2');
+      if (game.last && game.last.includes(i)) R(x, y, C, C, dark ? '#C2AE45' : '#F2DC7E');
+      if (game.check && p === (game.s.turn ? 'k' : 'K')) R(x, y, C, C, '#E5736B');
+      if (i === picked) R(x, y, C, C, '#7FC4F2');
+      if (p !== '.') piece(p, x + 1, y + 1);
+      if (can.includes(i)) { if (p === '.') R(x + 7, y + 7, 6, 6, '#2F6FB5'); else { g.strokeStyle = '#2F6FB5'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, C - 2, C - 2); } }
+      if (i === cursor) { g.strokeStyle = '#E5484D'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, C - 1, C - 1); }
+    });
+  }
+  function render() {
+    clearTimeout(timer);
+    const c = current();
+    $('lobby').hidden = !!c; $('match').hidden = !c;
+    if (c) {
+      const { d, role } = c, game = OLHChess.play(d.moves), other = c.host ? nameOf(role ? c.host : d.guest) : '', mine = plies(d) % 2 === role;
+      const color = plies(d) % 2 ? '검은 말' : '흰 말';
+      if (!mine || d.state !== 'play') picked = -1;
+      $('turn').textContent = d.state === 'wait' ? (role ? `${other}님이 신청했어요.` : `${other}님의 대답을 기다리는 중이에요.`)
+        : d.state === 'end' ? (d.win === 'draw' ? (game.end === 'stale' ? '움직일 수 있는 말이 없어서 비겼어요!' : '비겼어요!') : !c.host ? `${d.win === '0' ? '흰 말' : '검은 말'}이 체크메이트로 이겼어요!` : d.win === me.id ? (d.quit ? `${other}님이 그만둬서 이겼어요!` : '이겼어요! 🎉') : d.quit ? '기권했어요.' : `${other}님이 이겼어요. 다음엔 이길 거예요!`)
+        : game.bad ? '잘못된 수가 있어서 판을 멈췄어요. 나가서 새로 시작해 주세요.' : !c.host ? `${color} 차례예요.${game.check ? ' 체크!' : ''}` : `${mine ? '내 차례예요' : `${other}님 차례예요`} (나는 ${role ? '검은 말' : '흰 말'})${game.check ? ' · 체크!' : ''}${online(role ? c.host : d.guest) ? '' : ' · 상대가 나갔어요'}`;
+      const ask = d.state === 'wait' && role === 1;
+      $('put').hidden = !ask;
+      $('put').disabled = busy;
+      $('quit').textContent = ask ? '거절하기' : d.state === 'wait' ? '신청 취소' : d.state === 'end' || !c.host ? '나가기' : online(role ? c.host : d.guest) ? '기권하기' : '이기고 끝내기';
+      cv.hidden = d.state === 'wait';
+      draw(c);
+      if (c.host && d.state === 'end') reward(c);
+      return;
+    }
+    if (!me) { $('friends').innerHTML = '<div><b>로그인하면 친구와 대결할 수 있어요.</b></div>'; return; }
+    const row = (text, ...buttons) => {
+      const box = document.createElement('div'), b = document.createElement('b'); b.textContent = text; box.append(b);
+      buttons.forEach(([label, fn, main]) => { const x = document.createElement('button'); x.textContent = label; x.onclick = fn; x.disabled = busy || !ready; if (main) x.className = 'main'; box.append(x); });
+      return box;
+    };
+    const rows = [];
+    Object.entries(duels).forEach(([host, d]) => {
+      if (host !== me.id && d.guest !== me.id) return;
+      const other = nameOf(host === me.id ? d.guest : host);
+      if (d.state === 'play') rows.push(row(`${other}님과 두던 판`, ['이어서 하기', () => { view = host; render(); }, true]));
+      else if (d.state === 'wait' && d.guest === me.id && fresh(d) && online(host)) rows.push(row(`${other}님의 대결 신청!`, ['대결하기', () => accept(host), true], ['거절', () => write(host, null)]));
+    });
+    const playing = duels[me.id] && duels[me.id].state === 'play';
+    const friends = RESIDENTS.filter(r => r.id !== me.id && online(r.id));
+    friends.forEach(r => rows.push(playing ? row(`${r.id}번 ${r.name}`) : row(`${r.id}번 ${r.name}`, ['대결 신청', () => challenge(r.id)])));
+    if (!friends.length) rows.push(row('지금 접속 중인 친구가 없어요.'));
+    $('friends').replaceChildren(...rows);
+    timer = setTimeout(render, 20000); // 오래된 신청 정리
+  }
+
+  const flipped = () => { const c = current(); return c && c.host && c.role === 1; };
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect(), at = v => Math.max(0, Math.min(7, Math.floor(v * 8)));
+    const i = at((e.clientY - r.top - 2) / (r.height - 4)) * 8 + at((e.clientX - r.left - 2) / (r.width - 4));
+    cursor = null; touch(flipped() ? 63 - i : i);
+  });
+  cv.addEventListener('keydown', e => {
+    const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (m) {
+      e.preventDefault(); const d = flipped() ? -1 : 1;
+      if (cursor === null) cursor = flipped() ? 12 : 52;
+      else { const x = cursor % 8 + m[0] * d, y = (cursor >> 3) + m[1] * d; if (x >= 0 && x < 8 && y >= 0 && y < 8) cursor = y * 8 + x; }
+      render();
+    }
+    if (e.key === 'Enter' && cursor !== null) { e.preventDefault(); touch(cursor); }
+  });
+  $('put').onclick = () => { const c = current(); if (c && c.d.state === 'wait') accept(c.host); };  $('quit').onclick = quit;
+  $('local').onclick = () => { local = { state: 'play', moves: '' }; cursor = null; $('status').textContent = ''; render(); };
+
+  OLHArcade.setup('chess.html');
+  render();
+  OLHArcade.login(user => {
+    me = user; $('who').textContent = `${me.id}번 ${me.name}`;
+    OLHFirebase.watchPresence(p => { presence = p || {}; render(); });
+    OLHFirebase.watchDuels(d => {
+      duels = d || {}; ready = true;
+      if (view && !duels[view] && !busy) { if (view !== me.id || !local) $('status').textContent = '대결 신청이 끝났어요.'; view = null; }
+      render();
+    }, () => { $('status').textContent = '대결 정보를 불러오지 못했어요. 새 Firebase 보안 규칙을 게시해야 해요.'; }, 'chess');
+    render();
+  }, () => { me = null; $('who').textContent = '연습 모드'; render(); });
+})();
+</script>
+</body>
+</html>
