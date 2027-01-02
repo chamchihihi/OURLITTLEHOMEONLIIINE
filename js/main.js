@@ -472,7 +472,7 @@
         if (riding.seat) syncMe(); else getOff(true);
       }
     } else if (rideReply && !callsMe(remotePlayers[rideReply.slice(1)])) { rideReply = ''; syncMe(); }
-    const sig = inviters().map(h => h.spec.id).join() + '/' + Object.keys(duels).filter(h => isResidentOnline(h) && OLHFirebase.serverNow() - duels[h].at < 180000).join();
+    const sig = inviters().map(h => h.spec.id).join() + '/' + [duels, chess].map(all => Object.keys(all).filter(h => isResidentOnline(h) && OLHFirebase.serverNow() - all[h].at < 180000).join()).join('/');
     if (sig !== inviteSig) { inviteSig = sig; renderVisitToasts(); }
     if (!$('loungeModal').hidden && $('loungeTitle').textContent === '친구 태우기' && rideSig !== rideListSig()) openRideModal();
   }
@@ -1426,7 +1426,7 @@
   $('guideBtn').addEventListener('click', () => { if (me) openGuide(); });
 
   // ---- 방 방문 알림 토스트 ----
-  let duels = {};
+  let duels = {}, chess = {};
   function renderVisitToasts() {
     const area = $('visitToastArea');
     area.innerHTML = '';
@@ -1455,7 +1455,7 @@
       area.append(card);
     });
 
-    // 차에 타라는 초대, 오목 대결 신청
+    // 차에 타라는 초대, 오목·체스 대결 신청
     const card = (text, ...buttons) => {
       const box = document.createElement('div'), txt = document.createElement('div'), acts = document.createElement('div');
       box.className = 'visit-toast'; txt.textContent = text; acts.className = 'visit-toast-actions';
@@ -1463,14 +1463,14 @@
       box.append(txt, acts); area.append(box);
     };
     if (me) inviters().forEach(h => card(`🚗 ${nameOf(h.spec.id)}님이 차에 타래요!`, ['탈래요', 'btn-success', () => getIn(h.spec.id)], ['괜찮아요', 'btn-danger', () => refuseRide(h.spec.id)]));
-    if (me) Object.entries(duels).forEach(([host, d]) => {
+    if (me) [[duels, 'omok', '⚫', '오목 대결', '오목을'], [chess, 'chess', '♞', '체스 대결', '체스를']].forEach(([all, page, icon, title, obj]) => Object.entries(all).forEach(([host, d]) => {
       if (!d || !getResidentById(host) || !getResidentById(d.guest)) return;
-      const go = () => { location.href = `omok.html?host=${host}`; };
+      const go = () => { location.href = `${page}.html?host=${host}`; };
       if (d.state === 'wait' && d.guest === me.spec.id && isResidentOnline(host) && OLHFirebase.serverNow() - d.at < 180000) {
-        card(`⚫ ${nameOf(host)}님이 오목 대결을 신청했어요!`, ['대결하기 ↗', 'btn-success', go], ['거절', 'btn-danger', () => OLHFirebase.setDuel(host, null)]);
+        card(`${icon} ${nameOf(host)}님이 ${title}을 신청했어요!`, ['대결하기 ↗', 'btn-success', go], ['거절', 'btn-danger', () => OLHFirebase.setDuel(host, null, page === 'chess' ? 'chess' : 'duels')]);
       }
-      if (d.state === 'play' && (host === me.spec.id || d.guest === me.spec.id)) card(`⚫ ${nameOf(host === me.spec.id ? d.guest : host)}님과 오목을 두는 중이에요.`, ['이어서 하기 ↗', 'btn-success', go]);
-    });
+      if (d.state === 'play' && (host === me.spec.id || d.guest === me.spec.id)) card(`${icon} ${nameOf(host === me.spec.id ? d.guest : host)}님과 ${obj} 두는 중이에요.`, ['이어서 하기 ↗', 'btn-success', go]);
+    }));
 
     // 2) 내가 요청해서 수락된 방문 알림
     Object.values(outgoingVisits).filter(v => v && v.status === 'accepted').forEach(v => {
@@ -1877,9 +1877,9 @@
   function fit() {
     const st = document.querySelector('.stage');
     if (!st) return;
-    const isMobile = window.innerWidth <= 860;
-    const aw = Math.max(160, st.clientWidth - (isMobile ? 16 : 20));
-    const ah = Math.max(120, st.clientHeight - (isMobile ? 148 : 36));
+    const isMobile = matchMedia('(max-width:860px),(max-height:540px)').matches, pd = getComputedStyle(st);
+    const aw = Math.max(160, st.clientWidth - parseFloat(pd.paddingLeft) - parseFloat(pd.paddingRight) - 8);
+    const ah = Math.max(120, st.clientHeight - parseFloat(pd.paddingTop) - parseFloat(pd.paddingBottom) - (isMobile ? 8 : 24));
     const k = Math.min(aw / GAME.W, ah / GAME.H);
     if (isMobile) {
       S = Math.max(0.9, Math.floor(k * 20) / 20);
@@ -1891,6 +1891,10 @@
   }
   addEventListener('resize', fit);
   fit();
+  // 손가락으로 누르는 기기면 화면 너비와 상관없이 방향키를 보여 줌
+  const touchOn = () => { document.documentElement.classList.add('touch'); dispatchEvent(new Event('resize')); };
+  if (matchMedia('(pointer: coarse)').matches) touchOn();
+  else addEventListener('touchstart', touchOn, { once: true, passive: true });
 
   // ---- Firebase 인증 확인 및 실시간 구독 시작 ----
   function startOnlineWorld(resident, adminFlag) {
@@ -2044,6 +2048,7 @@
 
     // 오목 대결 신청 구독 (새 보안 규칙 게시 전에는 알림이 오지 않음)
     unsubscribers.push(OLHFirebase.watchDuels(d => { duels = d; renderVisitToasts(); }, () => {}));
+    unsubscribers.push(OLHFirebase.watchDuels(d => { chess = d; renderVisitToasts(); }, () => {}, 'chess'));
 
     // 10. 월드 공지 & 공통 낮/밤 시간 설정 구독
     unsubscribers.push(OLHFirebase.watchWorldState(ws => {

@@ -1,6 +1,6 @@
 // ===== 게임방 공통: 게임 이동 메뉴, 돌아가기, 접속 표시 =====
 const OLHArcade = (() => {
-  const GAMES = [['arcade.html', '코인 받기'], ['rhythm.html', '리듬 게임'], ['omok.html', '오목 대결']];
+  const GAMES = [['arcade.html', '코인 받기'], ['rhythm.html', '리듬 게임'], ['omok.html', '오목 대결'], ['chess.html', '체스 대결']];
 
   function setup(page) {
     const nav = document.createElement('nav');

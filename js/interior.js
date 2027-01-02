@@ -63,7 +63,7 @@ function villaHotspots(a) {
   if (floor === 3) stair(2, S.x, S.w);
   if (a === 'L1') {
     list.push({ type: 'cafe', rect: [20, 14, 78, 80], stand: [20, 92, 96, 112], label: '음료 주문하기' });
-    [[240, 'arcade.html', '코인 받기 하기'], [270, 'rhythm.html', '리듬 게임 하기'], [300, 'omok.html', '오목 대결하기']].forEach(([x, page, label]) => list.push({ type: 'arcade', page, rect: [x - 13, 36, 26, 46], stand: [x - 15, 80, x + 15, 104], label }));
+    [[240, 'arcade.html', '코인 받기 하기'], [270, 'rhythm.html', '리듬 게임 하기'], [300, 'omok.html', '오목·체스 대결하기']].forEach(([x, page, label]) => list.push({ type: 'arcade', page, rect: [x - 13, 36, 26, 46], stand: [x - 15, 80, x + 15, 104], label }));
     list.push({ type: 'exit', rect: [136, 166, 48, 14], stand: [132, 160, 188, 180], label: '밖으로 나가기' });
   }
   if (a === 'L2') {

@@ -600,6 +600,10 @@
   window.addEventListener('keyup', e => {
     if (moveKeys[e.key]) stopRoomMove();
   });
+  // 손가락으로 누르는 기기면 화면 너비와 상관없이 방향키를 보여 줌
+  const touchOn = () => { document.documentElement.classList.add('touch'); };
+  if (matchMedia('(pointer: coarse)').matches) touchOn();
+  else addEventListener('touchstart', touchOn, { once: true, passive: true });
   document.querySelectorAll('#roomDpad [data-move]').forEach(button => {
     const begin = e => { e.preventDefault(); button.setPointerCapture?.(e.pointerId); startRoomMove(button.dataset.move); };
     const end = e => { e.preventDefault(); stopRoomMove(); };

@@ -521,18 +521,18 @@
     await carRef(residentId, slot).remove();
   }
 
-  // ===== 오목 대결 (duels/신청한 사람) =====
-  function watchDuels(cb, onError) {
+  // ===== 오목(duels/신청한 사람) · 체스(chess/신청한 사람) 대결 =====
+  function watchDuels(cb, onError, path = 'duels') {
     const { db: d } = ensureInit();
-    const ref = d.ref('duels');
+    const ref = d.ref(path);
     const handler = snap => cb(snap.val() || {});
     ref.on('value', handler, err => { if (onError) onError(err); });
     return () => ref.off('value', handler);
   }
 
-  function setDuel(hostId, duel) {
+  function setDuel(hostId, duel, path = 'duels') {
     const { db: d } = ensureInit();
-    return duel ? d.ref(`duels/${hostId}`).set(duel) : d.ref(`duels/${hostId}`).remove();
+    return duel ? d.ref(`${path}/${hostId}`).set(duel) : d.ref(`${path}/${hostId}`).remove();
   }
 
   // ===== 친구 방 방문 요청 / 수락 / 거절 + 방 안 대화 =====
