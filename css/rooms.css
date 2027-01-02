@@ -84,3 +84,7 @@ button,select{font:inherit;color:inherit}button{border:2px solid var(--ink);back
   .top>div{gap:6px}
   body{padding-bottom:env(safe-area-inset-bottom, 0px);overflow-x:hidden}
 }
+
+/* 태블릿과 가로 화면에서도 방향키 표시 */
+html.touch .room-dpad{display:grid}
+@media(max-height:540px){html.touch .room-dpad{position:fixed;left:calc(10px + env(safe-area-inset-left, 0px));bottom:calc(10px + env(safe-area-inset-bottom, 0px));z-index:20;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(2,46px);opacity:.9}}

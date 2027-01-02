@@ -205,7 +205,7 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .buildings-grid{grid-template-columns:1fr}
 }
 
-@media(max-width:860px){
+@media(max-width:860px),(max-height:540px){
   .layout{display:block;position:relative}
   .layout>*{display:none;height:100%}
   .layout[data-show=world]>.stage,.layout[data-show=friends]>#friends,.layout[data-show=chat]>#chat{display:flex}
@@ -236,3 +236,15 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .modal-actions button{flex:1}
 }
 @media(max-width:350px){.top-right{gap:3px}.top-right .top-btn{font-size:11px;padding:4px 2px}}
+/* 태블릿처럼 넓은 터치 화면에서도 방향키 표시 */
+html.touch .pad{display:grid}html.touch .stage-hint{display:none}
+@media(min-width:861px) and (min-height:541px){html.touch .stage{padding-bottom:138px}}
+/* 휴대폰을 가로로 돌렸을 때: 방향키는 왼쪽, 월드는 오른쪽 */
+@media(max-height:540px) and (min-width:560px){
+  .topbar{flex-direction:row;flex-wrap:wrap;align-items:center;padding:3px 8px}
+  .top-left,.top-right{width:auto}.top-right .top-btn{min-height:32px}
+  .tabs{padding:3px 6px}.tabs button{min-height:28px;padding:2px 8px}
+  .menu-list{max-height:calc(100dvh - 52px);overflow-y:auto}
+  .layout[data-show=world]>.stage{justify-content:center;padding:4px 4px 4px calc(190px + env(safe-area-inset-left, 0px))}
+  .pad{left:calc(8px + env(safe-area-inset-left, 0px));transform:none;bottom:calc(10px + env(safe-area-inset-bottom, 0px))}
+}
